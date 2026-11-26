@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="64" height="64">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#141C2E"/>
+      <stop offset="55%" stop-color="#0B0F1A"/>
+      <stop offset="100%" stop-color="#06080F"/>
+    </linearGradient>
+    <linearGradient id="platinum" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+    <linearGradient id="cobalt" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#60A5FA"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+    <linearGradient id="emerald" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6EE7B7"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <circle cx="154" cy="186" r="36" fill="url(#platinum)" fill-opacity="0.32"/>
+  <rect x="218" y="150" width="172" height="72" rx="36" fill="url(#platinum)"/>
+  <rect x="122" y="290" width="172" height="72" rx="36" fill="url(#cobalt)"/>
+  <circle cx="358" cy="326" r="36" fill="url(#emerald)"/>
+</svg>

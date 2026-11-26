@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#141C2E"/>
+      <stop offset="52%" stop-color="#0B0F1A"/>
+      <stop offset="100%" stop-color="#06080F"/>
+    </linearGradient>
+    <radialGradient id="topGlow" cx="30%" cy="10%" r="75%">
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#3B82F6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="platinum" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="62%" stop-color="#E2E8F0"/>
+      <stop offset="100%" stop-color="#CBD5E1"/>
+    </linearGradient>
+    <linearGradient id="cobalt" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#60A5FA"/>
+      <stop offset="50%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+    <linearGradient id="emerald" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6EE7B7"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+    <filter id="glow" x="-40%" y="-60%" width="180%" height="220%">
+      <feGaussianBlur stdDeviation="14" result="blur"/>
+      <feComponentTransfer in="blur" result="softBlur">
+        <feFuncA type="linear" slope="0.52"/>
+      </feComponentTransfer>
+      <feMerge>
+        <feMergeNode in="softBlur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <rect width="512" height="512" fill="url(#topGlow)"/>
+  <polygon points="0,0 512,0 0,512" fill="#FFFFFF" fill-opacity="0.02"/>
+
+  <circle cx="158" cy="190" r="32" fill="url(#platinum)" fill-opacity="0.28"/>
+  <rect x="218" y="158" width="168" height="64" rx="32" fill="url(#platinum)"/>
+
+  <rect x="126" y="290" width="168" height="64" rx="32" fill="url(#cobalt)" filter="url(#glow)"/>
+  <circle cx="354" cy="322" r="32" fill="url(#emerald)" filter="url(#glow)"/>
+</svg>
