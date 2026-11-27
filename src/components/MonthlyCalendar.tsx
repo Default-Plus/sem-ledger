@@ -8,8 +8,8 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
-import type { Transaction } from "@/types/ledger";
-import { CATEGORIES } from "@/lib/categories";
+import type { CategoryMeta, Transaction } from "@/types/ledger";
+import { getCategoryBadgeStyle, resolveCategory } from "@/lib/categories";
 import {
   formatCompactKRW,
   formatDateGroupLabel,
@@ -22,6 +22,7 @@ import {
 interface MonthlyCalendarProps {
   monthKey: string;
   transactions: Transaction[];
+  categories: CategoryMeta[];
   selectedDate: string;
   onSelectDate: (date: string) => void;
   onAddOnDate: (date: string) => void;
@@ -41,6 +42,7 @@ function formatCellAmount(amount: number, sign: "+" | "-"): string {
 export function MonthlyCalendar({
   monthKey,
   transactions,
+  categories,
   selectedDate,
   onSelectDate,
   onAddOnDate,
@@ -311,7 +313,7 @@ export function MonthlyCalendar({
           ) : (
             <ul className="space-y-1.5">
               {selectedBucket.items.map((tx) => {
-                const cat = CATEGORIES[tx.category];
+                const cat = resolveCategory(categories, tx.category, tx.type);
                 return (
                   <li
                     key={tx.id}
@@ -319,7 +321,8 @@ export function MonthlyCalendar({
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
                       <div
-                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold ${cat.bgClass} ${cat.textClass}`}
+                        style={getCategoryBadgeStyle(cat.color)}
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold"
                       >
                         {cat.shortLabel.slice(0, 2)}
                       </div>

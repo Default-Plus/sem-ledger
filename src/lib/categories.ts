@@ -1,14 +1,30 @@
 import type { CategoryId, CategoryMeta, TransactionType } from "@/types/ledger";
 
-export const CATEGORIES: Record<CategoryId, CategoryMeta> = {
-  food: {
+export const FALLBACK_EXPENSE_CATEGORY_ID = "etc_expense";
+export const FALLBACK_INCOME_CATEGORY_ID = "etc_income";
+
+export const CATEGORY_COLOR_PALETTE = [
+  "#F97316", // Orange
+  "#D97706", // Amber
+  "#3B82F6", // Cobalt Blue
+  "#6366F1", // Indigo
+  "#8B5CF6", // Violet
+  "#EC4899", // Pink
+  "#F43F5E", // Rose
+  "#06B6D4", // Cyan
+  "#14B8A6", // Teal
+  "#10B981", // Emerald
+  "#0EA5E9", // Sky
+  "#64748B", // Slate
+] as const;
+
+export const DEFAULT_CATEGORIES: CategoryMeta[] = [
+  {
     id: "food",
     label: "식비",
     shortLabel: "식비",
     type: "expense",
     color: "#F97316",
-    bgClass: "bg-orange-500/12 dark:bg-orange-500/15",
-    textClass: "text-orange-600 dark:text-orange-400",
     keywords: [
       "점심",
       "저녁",
@@ -45,14 +61,12 @@ export const CATEGORIES: Record<CategoryId, CategoryMeta> = {
       "야식",
     ],
   },
-  cafe: {
+  {
     id: "cafe",
     label: "카페·간식",
     shortLabel: "카페",
     type: "expense",
     color: "#D97706",
-    bgClass: "bg-amber-500/12 dark:bg-amber-500/15",
-    textClass: "text-amber-600 dark:text-amber-400",
     keywords: [
       "카페",
       "커피",
@@ -85,14 +99,12 @@ export const CATEGORIES: Record<CategoryId, CategoryMeta> = {
       "배스킨라빈스",
     ],
   },
-  transport: {
+  {
     id: "transport",
     label: "교통",
     shortLabel: "교통",
     type: "expense",
     color: "#3B82F6",
-    bgClass: "bg-blue-500/12 dark:bg-blue-500/15",
-    textClass: "text-blue-600 dark:text-blue-400",
     keywords: [
       "교통",
       "교통비",
@@ -116,14 +128,12 @@ export const CATEGORIES: Record<CategoryId, CategoryMeta> = {
       "킥보드",
     ],
   },
-  shopping: {
+  {
     id: "shopping",
     label: "쇼핑·패션",
     shortLabel: "쇼핑",
     type: "expense",
     color: "#8B5CF6",
-    bgClass: "bg-violet-500/12 dark:bg-violet-500/15",
-    textClass: "text-violet-600 dark:text-violet-400",
     keywords: [
       "쇼핑",
       "옷",
@@ -153,14 +163,12 @@ export const CATEGORIES: Record<CategoryId, CategoryMeta> = {
       "액세서리",
     ],
   },
-  leisure: {
+  {
     id: "leisure",
     label: "문화·취미",
     shortLabel: "취미",
     type: "expense",
     color: "#EC4899",
-    bgClass: "bg-pink-500/12 dark:bg-pink-500/15",
-    textClass: "text-pink-600 dark:text-pink-400",
     keywords: [
       "영화",
       "CGV",
@@ -190,14 +198,12 @@ export const CATEGORIES: Record<CategoryId, CategoryMeta> = {
       "칵테일",
     ],
   },
-  subscription: {
+  {
     id: "subscription",
     label: "구독·툴",
     shortLabel: "구독",
     type: "expense",
     color: "#06B6D4",
-    bgClass: "bg-cyan-500/12 dark:bg-cyan-500/15",
-    textClass: "text-cyan-600 dark:text-cyan-400",
     keywords: [
       "구독",
       "넷플릭스",
@@ -229,14 +235,12 @@ export const CATEGORIES: Record<CategoryId, CategoryMeta> = {
       "서버",
     ],
   },
-  social: {
+  {
     id: "social",
     label: "모임·데이트",
     shortLabel: "모임",
     type: "expense",
     color: "#F43F5E",
-    bgClass: "bg-rose-500/12 dark:bg-rose-500/15",
-    textClass: "text-rose-600 dark:text-rose-400",
     keywords: [
       "데이트",
       "모임",
@@ -257,14 +261,12 @@ export const CATEGORIES: Record<CategoryId, CategoryMeta> = {
       "축의금",
     ],
   },
-  living: {
+  {
     id: "living",
     label: "생활·고정비",
     shortLabel: "생활",
     type: "expense",
     color: "#64748B",
-    bgClass: "bg-slate-500/12 dark:bg-slate-400/15",
-    textClass: "text-slate-600 dark:text-slate-300",
     keywords: [
       "편의점",
       "GS25",
@@ -294,24 +296,21 @@ export const CATEGORIES: Record<CategoryId, CategoryMeta> = {
       "생활",
     ],
   },
-  etc_expense: {
-    id: "etc_expense",
+  {
+    id: FALLBACK_EXPENSE_CATEGORY_ID,
     label: "기타 지출",
     shortLabel: "기타",
     type: "expense",
     color: "#71717A",
-    bgClass: "bg-zinc-500/12 dark:bg-zinc-500/15",
-    textClass: "text-zinc-600 dark:text-zinc-400",
     keywords: ["기타", "수수료", "이체"],
+    isSystemFallback: true,
   },
-  parttime: {
+  {
     id: "parttime",
     label: "알바·급여",
     shortLabel: "알바",
     type: "income",
     color: "#10B981",
-    bgClass: "bg-emerald-500/12 dark:bg-emerald-500/15",
-    textClass: "text-emerald-600 dark:text-emerald-400",
     keywords: [
       "알바",
       "아르바이트",
@@ -325,14 +324,12 @@ export const CATEGORIES: Record<CategoryId, CategoryMeta> = {
       "수당",
     ],
   },
-  freelance: {
+  {
     id: "freelance",
     label: "프리랜서·외주",
     shortLabel: "외주",
     type: "income",
     color: "#14B8A6",
-    bgClass: "bg-teal-500/12 dark:bg-teal-500/15",
-    textClass: "text-teal-600 dark:text-teal-400",
     keywords: [
       "크몽",
       "프리랜서",
@@ -346,40 +343,112 @@ export const CATEGORIES: Record<CategoryId, CategoryMeta> = {
       "프로젝트",
     ],
   },
-  allowance: {
+  {
     id: "allowance",
     label: "용돈·지원",
     shortLabel: "용돈",
     type: "income",
     color: "#0EA5E9",
-    bgClass: "bg-sky-500/12 dark:bg-sky-500/15",
-    textClass: "text-sky-600 dark:text-sky-400",
     keywords: ["용돈", "장학금", "지원금", "환급", "페이백", "캐시백", "이자", "배당"],
   },
-  etc_income: {
-    id: "etc_income",
+  {
+    id: FALLBACK_INCOME_CATEGORY_ID,
     label: "기타 수입",
-    shortLabel: "기타수입",
+    shortLabel: "기타",
     type: "income",
     color: "#6366F1",
-    bgClass: "bg-indigo-500/12 dark:bg-indigo-500/15",
-    textClass: "text-indigo-600 dark:text-indigo-400",
     keywords: ["수입", "입금", "중고", "당근", "당근마켓", "판매"],
+    isSystemFallback: true,
   },
-};
+];
 
-export const EXPENSE_CATEGORIES: CategoryMeta[] = Object.values(
-  CATEGORIES
-).filter((c) => c.type === "expense");
+export function ensureFallbackCategories(
+  categories: CategoryMeta[]
+): CategoryMeta[] {
+  const result = [...categories];
+  const hasExpenseFallback = result.some(
+    (c) => c.id === FALLBACK_EXPENSE_CATEGORY_ID
+  );
+  const hasIncomeFallback = result.some(
+    (c) => c.id === FALLBACK_INCOME_CATEGORY_ID
+  );
 
-export const INCOME_CATEGORIES: CategoryMeta[] = Object.values(
-  CATEGORIES
-).filter((c) => c.type === "income");
+  if (!hasExpenseFallback) {
+    const def = DEFAULT_CATEGORIES.find(
+      (c) => c.id === FALLBACK_EXPENSE_CATEGORY_ID
+    )!;
+    result.push({ ...def });
+  }
+  if (!hasIncomeFallback) {
+    const def = DEFAULT_CATEGORIES.find(
+      (c) => c.id === FALLBACK_INCOME_CATEGORY_ID
+    )!;
+    result.push({ ...def });
+  }
+  return result;
+}
 
-export function getCategoriesByType(type: TransactionType): CategoryMeta[] {
-  return type === "expense" ? EXPENSE_CATEGORIES : INCOME_CATEGORIES;
+export function getCategoriesByType(
+  categories: CategoryMeta[],
+  type: TransactionType
+): CategoryMeta[] {
+  return categories.filter((c) => c.type === type);
 }
 
 export function getDefaultCategory(type: TransactionType): CategoryId {
-  return type === "expense" ? "etc_expense" : "etc_income";
+  return type === "expense"
+    ? FALLBACK_EXPENSE_CATEGORY_ID
+    : FALLBACK_INCOME_CATEGORY_ID;
+}
+
+export function resolveCategory(
+  categories: CategoryMeta[],
+  id: CategoryId,
+  fallbackType: TransactionType = "expense"
+): CategoryMeta {
+  const found = categories.find((c) => c.id === id);
+  if (found) return found;
+
+  const fallbackId = getDefaultCategory(fallbackType);
+  const fallback =
+    categories.find((c) => c.id === fallbackId) ??
+    DEFAULT_CATEGORIES.find((c) => c.id === fallbackId)!;
+  return fallback;
+}
+
+export function deriveShortLabel(label: string): string {
+  const cleaned = label.replace(/[\s·/,-]+/g, "").trim();
+  return cleaned.slice(0, 2) || "기타";
+}
+
+export function createCustomCategory(input: {
+  label: string;
+  shortLabel?: string;
+  type: TransactionType;
+  color: string;
+  keywords: string[];
+}): CategoryMeta {
+  const label = input.label.trim();
+  const shortLabel = input.shortLabel?.trim() || deriveShortLabel(label);
+  const id = `cat_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+  return {
+    id,
+    label,
+    shortLabel,
+    type: input.type,
+    color: input.color,
+    keywords: input.keywords
+      .map((k) => k.trim())
+      .filter(Boolean),
+  };
+}
+
+export function getCategoryBadgeStyle(color: string): {
+  backgroundColor: string;
+  color: string;
+} {
+  return {
+    backgroundColor: `${color}1F`,
+    color,
+  };
 }

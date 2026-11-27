@@ -1,10 +1,15 @@
 import Dexie, { type Table } from "dexie";
 import type {
   BudgetSettings,
+  CategoryMeta,
   StorageAdapter,
   Transaction,
 } from "@/types/ledger";
 import { DEFAULT_BUDGET_SETTINGS } from "./adapter";
+import {
+  DEFAULT_CATEGORIES,
+  ensureFallbackCategories,
+} from "../categories";
 import { shiftMonthKey, toDateString, toMonthKey } from "../format";
 
 interface MetaRecord {
@@ -262,6 +267,18 @@ export class IndexedDBAdapter implements StorageAdapter {
 
   async saveSettings(settings: BudgetSettings): Promise<void> {
     await this.setMeta("budgetSettings", settings);
+  }
+
+  async getCategories(): Promise<CategoryMeta[]> {
+    const saved = await this.getMeta<CategoryMeta[]>("categories");
+    if (!saved || !Array.isArray(saved) || saved.length === 0) {
+      return DEFAULT_CATEGORIES.map((c) => ({ ...c, keywords: [...c.keywords] }));
+    }
+    return ensureFallbackCategories(saved);
+  }
+
+  async saveCategories(categories: CategoryMeta[]): Promise<void> {
+    await this.setMeta("categories", ensureFallbackCategories(categories));
   }
 
   async getMeta<T>(key: string): Promise<T | null> {

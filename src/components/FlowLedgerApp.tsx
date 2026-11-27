@@ -4,6 +4,7 @@ import { useState } from "react";
 import { CalendarDays, LayoutGrid, RotateCcw, Sparkles, X } from "lucide-react";
 import type { CategoryId, Transaction } from "@/types/ledger";
 import { useLedger } from "@/hooks/useLedger";
+import { usePwaInstall } from "@/hooks/usePwaInstall";
 import { useTheme } from "@/hooks/useTheme";
 import { toDateString, toMonthKey } from "@/lib/format";
 import { Header } from "./Header";
@@ -13,13 +14,17 @@ import { SpendingCharts } from "./SpendingCharts";
 import { MonthlyCalendar } from "./MonthlyCalendar";
 import { TransactionList } from "./TransactionList";
 import { EditTransactionModal } from "./EditTransactionModal";
-import { SettingsBackupModal } from "./SettingsBackupModal";
+import {
+  SettingsBackupModal,
+  type SettingsTab,
+} from "./SettingsBackupModal";
 
 type ActiveView = "overview" | "calendar";
 
 export function FlowLedgerApp() {
   const { theme, toggleTheme, mounted } = useTheme();
   const ledger = useLedger();
+  const pwa = usePwaInstall();
 
   const [activeView, setActiveView] = useState<ActiveView>("overview");
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -35,6 +40,12 @@ export function FlowLedgerApp() {
     undefined
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>("general");
+
+  const openSettings = (tab: SettingsTab = "general") => {
+    setSettingsTab(tab);
+    setSettingsOpen(true);
+  };
 
   const handleMonthChange = (monthKey: string) => {
     ledger.setSelectedMonth(monthKey);
@@ -60,6 +71,13 @@ export function FlowLedgerApp() {
     setEditModalOpen(true);
   };
 
+  const handleDeleteCategory = async (id: CategoryId) => {
+    if (selectedCategory === id) {
+      setSelectedCategory(null);
+    }
+    await ledger.deleteCategory(id);
+  };
+
   return (
     <div className="min-h-screen pb-16">
       <Header
@@ -68,12 +86,13 @@ export function FlowLedgerApp() {
         theme={theme}
         onToggleTheme={toggleTheme}
         mounted={mounted}
-        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenSettings={() => openSettings("general")}
         providerLabel={ledger.adapter.label}
+        canInstallPwa={pwa.canInstall}
+        onInstallPwa={() => void pwa.triggerInstall()}
       />
 
       <main className="mx-auto max-w-6xl space-y-5 px-4 pt-5 sm:px-6">
-        {/* Sample Data Notice Banner */}
         {ledger.isSampleMode && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-500/20 bg-blue-500/8 px-4 py-2.5 text-xs text-blue-700 dark:border-blue-500/25 dark:bg-blue-500/10 dark:text-blue-300">
             <div className="flex items-center gap-2">
@@ -93,10 +112,11 @@ export function FlowLedgerApp() {
           </div>
         )}
 
-        {/* 3-Second Quick Entry Hero */}
         <QuickEntryBar
+          categories={ledger.categories}
           onAdd={ledger.addTransaction}
           onOpenManual={() => openNewManualModal()}
+          onOpenCategoryManager={() => openSettings("categories")}
         />
 
         {ledger.loading ? (
@@ -110,14 +130,12 @@ export function FlowLedgerApp() {
           </div>
         ) : (
           <>
-            {/* KPI Summary Cards */}
             <KpiCards
               summary={ledger.summary}
               monthlyBudget={ledger.settings.monthlyBudget}
               onUpdateBudget={ledger.updateBudget}
             />
 
-            {/* View Switcher: Dashboard (Charts & List) vs Toss-Style Calendar */}
             <div className="flex items-center justify-between gap-3">
               <div className="inline-flex rounded-xl border border-slate-200/90 bg-white p-1 shadow-xs dark:border-slate-800 dark:bg-[#111622]">
                 <button
@@ -156,6 +174,7 @@ export function FlowLedgerApp() {
               <MonthlyCalendar
                 monthKey={ledger.selectedMonth}
                 transactions={ledger.monthTransactions}
+                categories={ledger.categories}
                 selectedDate={calendarDate}
                 onSelectDate={setCalendarDate}
                 onAddOnDate={(date) => openNewManualModal(date)}
@@ -164,7 +183,6 @@ export function FlowLedgerApp() {
               />
             ) : (
               <>
-                {/* Interactive Charts */}
                 <SpendingCharts
                   summary={ledger.summary}
                   selectedDate={selectedDate}
@@ -173,9 +191,9 @@ export function FlowLedgerApp() {
                   onSelectCategory={setSelectedCategory}
                 />
 
-                {/* Grouped Transactions */}
                 <TransactionList
                   transactions={ledger.monthTransactions}
+                  categories={ledger.categories}
                   selectedDate={selectedDate}
                   selectedCategory={selectedCategory}
                   onClearDate={() => setSelectedDate(null)}
@@ -190,30 +208,39 @@ export function FlowLedgerApp() {
         )}
       </main>
 
-      {/* Modals */}
       <EditTransactionModal
         open={editModalOpen}
         transaction={editingTx}
+        categories={ledger.categories}
         defaultDate={modalDefaultDate}
         onClose={() => setEditModalOpen(false)}
         onSaveNew={ledger.addTransaction}
         onUpdate={ledger.updateTransaction}
+        onOpenCategoryManager={() => openSettings("categories")}
       />
 
       <SettingsBackupModal
         open={settingsOpen}
+        initialTab={settingsTab}
         onClose={() => setSettingsOpen(false)}
         settings={ledger.settings}
+        categories={ledger.categories}
         totalCount={ledger.transactions.length}
         transactions={ledger.transactions}
+        canInstallPwa={pwa.canInstall}
+        isPwaInstalled={pwa.isInstalled}
+        onInstallPwa={() => void pwa.triggerInstall()}
         onUpdateBudget={ledger.updateBudget}
+        onAddCategory={ledger.addCategory}
+        onUpdateCategory={ledger.updateCategory}
+        onDeleteCategory={handleDeleteCategory}
+        onResetCategories={ledger.resetCategories}
         onExportBackup={ledger.exportBackup}
         onImportBackup={ledger.importBackup}
         onClearAll={ledger.clearAllData}
         onLoadSamples={ledger.loadSampleData}
       />
 
-      {/* Toast Notification with Undo */}
       {ledger.toast && (
         <div
           role="status"

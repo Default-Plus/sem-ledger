@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { Settings2, X } from "lucide-react";
 import type {
   CategoryId,
+  CategoryMeta,
   Transaction,
   TransactionType,
 } from "@/types/ledger";
@@ -13,12 +14,14 @@ import { toDateString } from "@/lib/format";
 interface EditTransactionModalProps {
   open: boolean;
   transaction: Transaction | null;
+  categories: CategoryMeta[];
   defaultDate?: string;
   onClose: () => void;
   onSaveNew: (
     tx: Omit<Transaction, "id" | "createdAt" | "updatedAt">
   ) => Promise<Transaction>;
   onUpdate: (tx: Transaction) => Promise<void>;
+  onOpenCategoryManager: () => void;
 }
 
 const QUICK_AMOUNTS = [1_000, 5_000, 10_000, 50_000] as const;
@@ -26,10 +29,12 @@ const QUICK_AMOUNTS = [1_000, 5_000, 10_000, 50_000] as const;
 export function EditTransactionModal({
   open,
   transaction,
+  categories: allCategories,
   defaultDate,
   onClose,
   onSaveNew,
   onUpdate,
+  onOpenCategoryManager,
 }: EditTransactionModalProps) {
   const [type, setType] = useState<TransactionType>("expense");
   const [amount, setAmount] = useState("");
@@ -47,21 +52,22 @@ export function EditTransactionModal({
       setMemo(transaction.memo);
       setDate(transaction.date);
     } else {
+      const expenseCats = getCategoriesByType(allCategories, "expense");
       setType("expense");
       setAmount("");
-      setCategory("food");
+      setCategory(expenseCats[0]?.id ?? getDefaultCategory("expense"));
       setMemo("");
       setDate(defaultDate ?? toDateString(new Date()));
     }
-  }, [open, transaction, defaultDate]);
+  }, [open, transaction, defaultDate, allCategories]);
 
   if (!open) return null;
 
-  const categories = getCategoriesByType(type);
+  const categories = getCategoriesByType(allCategories, type);
 
   const handleTypeChange = (nextType: TransactionType) => {
     setType(nextType);
-    const list = getCategoriesByType(nextType);
+    const list = getCategoriesByType(allCategories, nextType);
     if (!list.some((c) => c.id === category)) {
       setCategory(list[0]?.id ?? getDefaultCategory(nextType));
     }
@@ -135,7 +141,6 @@ export function EditTransactionModal({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Type Switch */}
           <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1 dark:bg-slate-900">
             <button
               type="button"
@@ -161,7 +166,6 @@ export function EditTransactionModal({
             </button>
           </div>
 
-          {/* Amount */}
           <div>
             <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-400">
               금액 (원)
@@ -189,11 +193,23 @@ export function EditTransactionModal({
             </div>
           </div>
 
-          {/* Category */}
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-400">
-              카테고리
-            </label>
+            <div className="mb-1.5 flex items-center justify-between">
+              <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+                카테고리
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenCategoryManager();
+                }}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:underline dark:text-blue-400"
+              >
+                <Settings2 className="h-3 w-3" />
+                추가·수정
+              </button>
+            </div>
             <div className="flex flex-wrap gap-1.5">
               {categories.map((cat) => {
                 const active = cat.id === category;
@@ -219,7 +235,6 @@ export function EditTransactionModal({
             </div>
           </div>
 
-          {/* Memo & Date */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-400">
@@ -247,7 +262,6 @@ export function EditTransactionModal({
             </div>
           </div>
 
-          {/* Actions */}
           <div className="flex items-center justify-end gap-2 pt-2">
             <button
               type="button"

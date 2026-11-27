@@ -1,5 +1,14 @@
-import type { CategoryId, ParsedEntry, TransactionType } from "@/types/ledger";
-import { CATEGORIES, getDefaultCategory } from "./categories";
+import type {
+  CategoryId,
+  CategoryMeta,
+  ParsedEntry,
+  TransactionType,
+} from "@/types/ledger";
+import {
+  DEFAULT_CATEGORIES,
+  getDefaultCategory,
+  resolveCategory,
+} from "./categories";
 import { formatShortDate, toDateString } from "./format";
 
 interface AmountMatch {
@@ -151,7 +160,8 @@ function extractAmount(input: string): AmountMatch | null {
 
 function detectCategoryFromText(
   text: string,
-  forcedType: TransactionType | null
+  forcedType: TransactionType | null,
+  categories: CategoryMeta[]
 ): { category: CategoryId; matchedKeyword: string | null; inferredType: TransactionType } {
   const lower = text.toLowerCase();
 
@@ -159,7 +169,7 @@ function detectCategoryFromText(
   const tagMatch = text.match(/#([^\s]+)/);
   if (tagMatch) {
     const tag = tagMatch[1].toLowerCase();
-    for (const cat of Object.values(CATEGORIES)) {
+    for (const cat of categories) {
       if (forcedType && cat.type !== forcedType) continue;
       if (
         cat.label.toLowerCase().includes(tag) ||
@@ -180,9 +190,12 @@ function detectCategoryFromText(
   let bestIncome: { id: CategoryId; keyword: string; score: number } | null =
     null;
 
-  for (const cat of Object.values(CATEGORIES)) {
-    for (const kw of cat.keywords) {
-      const kwLower = kw.toLowerCase();
+  for (const cat of categories) {
+    // Also allow matching the category's own label/shortLabel directly
+    const searchable = [cat.label, cat.shortLabel, ...cat.keywords];
+    for (const kw of searchable) {
+      const kwLower = kw.trim().toLowerCase();
+      if (!kwLower) continue;
       if (lower.includes(kwLower)) {
         const score = kwLower.length;
         if (cat.type === "expense") {
@@ -262,6 +275,7 @@ function detectCategoryFromText(
  */
 export function parseQuickEntry(
   rawInput: string,
+  categories: CategoryMeta[] = DEFAULT_CATEGORIES,
   referenceDate: Date = new Date()
 ): ParsedEntry {
   const trimmed = rawInput.trim();
@@ -321,7 +335,8 @@ export function parseQuickEntry(
   // Step 4: Detect category & type from remaining text
   const { category, matchedKeyword, inferredType } = detectCategoryFromText(
     working,
-    forcedType
+    forcedType,
+    categories
   );
 
   // Step 5: Clean memo
@@ -333,7 +348,8 @@ export function parseQuickEntry(
     .trim();
 
   const finalType = forcedType ?? inferredType;
-  const finalMemo = cleanedMemo || CATEGORIES[category].label;
+  const resolvedCat = resolveCategory(categories, category, finalType);
+  const finalMemo = cleanedMemo || resolvedCat.label;
 
   return {
     valid: Boolean(amountMatch && amountMatch.amount > 0),

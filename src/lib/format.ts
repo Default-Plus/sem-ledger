@@ -1,5 +1,5 @@
-import type { Transaction } from "@/types/ledger";
-import { CATEGORIES } from "./categories";
+import type { CategoryMeta, Transaction } from "@/types/ledger";
+import { DEFAULT_CATEGORIES, resolveCategory } from "./categories";
 
 export function formatKRW(amount: number, showSign = false): string {
   const abs = Math.abs(Math.round(amount));
@@ -82,12 +82,15 @@ export function getDaysInMonth(monthKey: string): number {
   return new Date(y, m, 0).getDate();
 }
 
-export function transactionsToCSV(transactions: Transaction[]): string {
+export function transactionsToCSV(
+  transactions: Transaction[],
+  categories: CategoryMeta[] = DEFAULT_CATEGORIES
+): string {
   const header = ["날짜", "구분", "카테고리", "금액", "메모"];
   const rows = [...transactions]
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt)
     .map((tx) => {
-      const cat = CATEGORIES[tx.category]?.label ?? tx.category;
+      const cat = resolveCategory(categories, tx.category, tx.type).label;
       const typeLabel = tx.type === "income" ? "수입" : "지출";
       const escapedMemo = `"${tx.memo.replace(/"/g, '""')}"`;
       return [tx.date, typeLabel, cat, String(tx.amount), escapedMemo].join(",");

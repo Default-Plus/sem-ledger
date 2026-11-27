@@ -1,4 +1,8 @@
-import type { LedgerBackup, StorageAdapter } from "@/types/ledger";
+import type {
+  CategoryMeta,
+  LedgerBackup,
+  StorageAdapter,
+} from "@/types/ledger";
 import { IndexedDBAdapter } from "./indexeddb";
 
 let activeAdapter: StorageAdapter | null = null;
@@ -13,9 +17,10 @@ export function getStorageAdapter(): StorageAdapter {
 export async function createBackupPayload(
   adapter: StorageAdapter
 ): Promise<LedgerBackup> {
-  const [transactions, settings] = await Promise.all([
+  const [transactions, settings, categories] = await Promise.all([
     adapter.listTransactions(),
     adapter.getSettings(),
+    adapter.getCategories(),
   ]);
 
   return {
@@ -23,6 +28,7 @@ export async function createBackupPayload(
     exportedAt: new Date().toISOString(),
     provider: adapter.id,
     settings,
+    categories,
     transactions,
   };
 }
@@ -32,20 +38,37 @@ export function validateBackupPayload(raw: unknown): LedgerBackup | null {
   const obj = raw as Record<string, unknown>;
   if (obj.version !== 1 || !Array.isArray(obj.transactions)) return null;
 
-  const validTxs = obj.transactions.filter((tx): tx is LedgerBackup["transactions"][number] => {
-    if (!tx || typeof tx !== "object") return false;
-    const t = tx as Record<string, unknown>;
-    return (
-      typeof t.id === "string" &&
-      (t.type === "expense" || t.type === "income") &&
-      typeof t.amount === "number" &&
-      t.amount > 0 &&
-      typeof t.category === "string" &&
-      typeof t.memo === "string" &&
-      typeof t.date === "string" &&
-      /^\d{4}-\d{2}-\d{2}$/.test(t.date)
-    );
-  });
+  const validTxs = obj.transactions.filter(
+    (tx): tx is LedgerBackup["transactions"][number] => {
+      if (!tx || typeof tx !== "object") return false;
+      const t = tx as Record<string, unknown>;
+      return (
+        typeof t.id === "string" &&
+        (t.type === "expense" || t.type === "income") &&
+        typeof t.amount === "number" &&
+        t.amount > 0 &&
+        typeof t.category === "string" &&
+        typeof t.memo === "string" &&
+        typeof t.date === "string" &&
+        /^\d{4}-\d{2}-\d{2}$/.test(t.date)
+      );
+    }
+  );
+
+  const validCategories = Array.isArray(obj.categories)
+    ? obj.categories.filter((cat): cat is CategoryMeta => {
+        if (!cat || typeof cat !== "object") return false;
+        const c = cat as Record<string, unknown>;
+        return (
+          typeof c.id === "string" &&
+          typeof c.label === "string" &&
+          typeof c.shortLabel === "string" &&
+          (c.type === "expense" || c.type === "income") &&
+          typeof c.color === "string" &&
+          Array.isArray(c.keywords)
+        );
+      })
+    : undefined;
 
   const rawSettings = obj.settings as Record<string, unknown> | undefined;
   const monthlyBudget =
@@ -66,6 +89,9 @@ export function validateBackupPayload(raw: unknown): LedgerBackup | null {
       monthlyBudget,
       currency: "KRW",
     },
+    ...(validCategories && validCategories.length > 0
+      ? { categories: validCategories }
+      : {}),
     transactions: validTxs.map((tx) => ({
       ...tx,
       createdAt: typeof tx.createdAt === "number" ? tx.createdAt : Date.now(),

@@ -1,23 +1,6 @@
 export type TransactionType = "expense" | "income";
 
-export type ExpenseCategoryId =
-  | "food"
-  | "cafe"
-  | "transport"
-  | "shopping"
-  | "leisure"
-  | "subscription"
-  | "social"
-  | "living"
-  | "etc_expense";
-
-export type IncomeCategoryId =
-  | "parttime"
-  | "freelance"
-  | "allowance"
-  | "etc_income";
-
-export type CategoryId = ExpenseCategoryId | IncomeCategoryId;
+export type CategoryId = string;
 
 export interface CategoryMeta {
   id: CategoryId;
@@ -25,9 +8,8 @@ export interface CategoryMeta {
   shortLabel: string;
   type: TransactionType;
   color: string;
-  bgClass: string;
-  textClass: string;
   keywords: string[];
+  isSystemFallback?: boolean;
 }
 
 export interface Transaction {
@@ -52,6 +34,7 @@ export interface LedgerBackup {
   exportedAt: string;
   provider: StorageProviderId;
   settings: BudgetSettings;
+  categories?: CategoryMeta[];
   transactions: Transaction[];
 }
 
@@ -83,6 +66,8 @@ export interface StorageAdapter {
   clearAll(): Promise<void>;
   getSettings(): Promise<BudgetSettings>;
   saveSettings(settings: BudgetSettings): Promise<void>;
+  getCategories(): Promise<CategoryMeta[]>;
+  saveCategories(categories: CategoryMeta[]): Promise<void>;
   getMeta<T>(key: string): Promise<T | null>;
   setMeta<T>(key: string, value: T): Promise<void>;
 }

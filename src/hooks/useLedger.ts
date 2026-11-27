@@ -3,8 +3,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type {
   BudgetSettings,
+  CategoryId,
+  CategoryMeta,
   LedgerBackup,
   Transaction,
+  TransactionType,
 } from "@/types/ledger";
 import {
   createBackupPayload,
@@ -13,6 +16,12 @@ import {
 } from "@/lib/storage";
 import { DEFAULT_BUDGET_SETTINGS } from "@/lib/storage/adapter";
 import { buildSampleTransactions } from "@/lib/storage/indexeddb";
+import {
+  createCustomCategory,
+  DEFAULT_CATEGORIES,
+  deriveShortLabel,
+  getDefaultCategory,
+} from "@/lib/categories";
 import { computeMonthlySummary } from "@/lib/analytics";
 import { toMonthKey } from "@/lib/format";
 
@@ -25,6 +34,9 @@ export interface ToastState {
 export function useLedger() {
   const adapter = useMemo(() => getStorageAdapter(), []);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [categories, setCategories] = useState<CategoryMeta[]>(
+    () => DEFAULT_CATEGORIES
+  );
   const [settings, setSettings] = useState<BudgetSettings>(
     DEFAULT_BUDGET_SETTINGS
   );
@@ -49,11 +61,13 @@ export function useLedger() {
   }, [toast]);
 
   const reload = useCallback(async () => {
-    const [txs, loadedSettings, seededFlag] = await Promise.all([
-      adapter.listTransactions(),
-      adapter.getSettings(),
-      adapter.getMeta<boolean>("initialized"),
-    ]);
+    const [txs, loadedSettings, loadedCategories, seededFlag] =
+      await Promise.all([
+        adapter.listTransactions(),
+        adapter.getSettings(),
+        adapter.getCategories(),
+        adapter.getMeta<boolean>("initialized"),
+      ]);
 
     if (!seededFlag && txs.length === 0) {
       const samples = buildSampleTransactions();
@@ -63,12 +77,14 @@ export function useLedger() {
       setTransactions(samples);
       setIsSampleMode(true);
     } else {
-      const hasSample = (await adapter.getMeta<boolean>("hasSampleData")) ?? false;
+      const hasSample =
+        (await adapter.getMeta<boolean>("hasSampleData")) ?? false;
       setTransactions(txs);
       setIsSampleMode(hasSample && txs.some((t) => t.id.startsWith("sample-")));
     }
 
     setSettings(loadedSettings);
+    setCategories(loadedCategories);
     setLoading(false);
   }, [adapter]);
 
@@ -96,12 +112,13 @@ export function useLedger() {
           (a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt
         )
       );
-      // If user logs a transaction in a different month, jump to that month
       const txMonth = tx.date.slice(0, 7);
       if (txMonth !== selectedMonth) {
         setSelectedMonth(txMonth);
       }
-      showToast(`${tx.memo} (${tx.type === "income" ? "+" : "-"}${tx.amount.toLocaleString("ko-KR")}원) 저장됨`);
+      showToast(
+        `${tx.memo} (${tx.type === "income" ? "+" : "-"}${tx.amount.toLocaleString("ko-KR")}원) 저장됨`
+      );
       return tx;
     },
     [adapter, selectedMonth, showToast]
@@ -152,10 +169,119 @@ export function useLedger() {
       const next: BudgetSettings = { ...settings, monthlyBudget };
       await adapter.saveSettings(next);
       setSettings(next);
-      showToast(`월 예산이 ${monthlyBudget.toLocaleString("ko-KR")}원으로 설정되었습니다.`);
+      showToast(
+        `월 예산이 ${monthlyBudget.toLocaleString("ko-KR")}원으로 설정되었습니다.`
+      );
     },
     [adapter, settings, showToast]
   );
+
+  // Category CRUD
+  const addCategory = useCallback(
+    async (input: {
+      label: string;
+      shortLabel?: string;
+      type: TransactionType;
+      color: string;
+      keywords: string[];
+    }) => {
+      const created = createCustomCategory(input);
+      // Insert right before the system fallback of the same type for neat ordering
+      const fallbackId = getDefaultCategory(input.type);
+      const next = [...categories];
+      const fallbackIdx = next.findIndex((c) => c.id === fallbackId);
+      if (fallbackIdx >= 0) {
+        next.splice(fallbackIdx, 0, created);
+      } else {
+        next.push(created);
+      }
+      await adapter.saveCategories(next);
+      setCategories(next);
+      showToast(`"${created.label}" 카테고리가 추가되었습니다.`);
+      return created;
+    },
+    [adapter, categories, showToast]
+  );
+
+  const updateCategory = useCallback(
+    async (
+      id: CategoryId,
+      patch: {
+        label: string;
+        shortLabel?: string;
+        color: string;
+        keywords: string[];
+      }
+    ) => {
+      const label = patch.label.trim();
+      if (!label) return;
+      const shortLabel = patch.shortLabel?.trim() || deriveShortLabel(label);
+      const keywords = patch.keywords.map((k) => k.trim()).filter(Boolean);
+
+      const next = categories.map((cat) =>
+        cat.id === id
+          ? {
+              ...cat,
+              label,
+              shortLabel,
+              color: patch.color,
+              keywords,
+            }
+          : cat
+      );
+      await adapter.saveCategories(next);
+      setCategories(next);
+      showToast(`"${label}" 카테고리가 수정되었습니다.`);
+    },
+    [adapter, categories, showToast]
+  );
+
+  const deleteCategory = useCallback(
+    async (id: CategoryId) => {
+      const target = categories.find((c) => c.id === id);
+      if (!target || target.isSystemFallback) return;
+
+      const fallbackId = getDefaultCategory(target.type);
+      const affected = transactions.filter((tx) => tx.category === id);
+
+      if (affected.length > 0) {
+        const now = Date.now();
+        const reassigned = affected.map((tx) => ({
+          ...tx,
+          category: fallbackId,
+          updatedAt: now,
+        }));
+        await adapter.bulkImport(reassigned, "merge");
+        setTransactions((prev) =>
+          prev.map((tx) =>
+            tx.category === id
+              ? { ...tx, category: fallbackId, updatedAt: now }
+              : tx
+          )
+        );
+      }
+
+      const next = categories.filter((c) => c.id !== id);
+      await adapter.saveCategories(next);
+      setCategories(next);
+      showToast(
+        affected.length > 0
+          ? `"${target.label}" 삭제됨 (${affected.length}건은 기타로 이동)`
+          : `"${target.label}" 카테고리가 삭제되었습니다.`
+      );
+    },
+    [adapter, categories, transactions, showToast]
+  );
+
+  const resetCategories = useCallback(async () => {
+    const defaults = DEFAULT_CATEGORIES.map((c) => ({
+      ...c,
+      keywords: [...c.keywords],
+    }));
+    await adapter.saveCategories(defaults);
+    setCategories(defaults);
+    showToast("기본 카테고리로 복원되었습니다.");
+  }, [adapter, showToast]);
 
   const exportBackup = useCallback(async (): Promise<LedgerBackup> => {
     return createBackupPayload(adapter);
@@ -169,6 +295,9 @@ export function useLedger() {
       }
       await adapter.bulkImport(validated.transactions, mode);
       await adapter.saveSettings(validated.settings);
+      if (validated.categories && validated.categories.length > 0) {
+        await adapter.saveCategories(validated.categories);
+      }
       await adapter.setMeta("hasSampleData", false);
       await reload();
       showToast(
@@ -201,8 +330,13 @@ export function useLedger() {
 
   const summary = useMemo(
     () =>
-      computeMonthlySummary(transactions, selectedMonth, settings.monthlyBudget),
-    [transactions, selectedMonth, settings.monthlyBudget]
+      computeMonthlySummary(
+        transactions,
+        selectedMonth,
+        settings.monthlyBudget,
+        categories
+      ),
+    [transactions, selectedMonth, settings.monthlyBudget, categories]
   );
 
   const monthTransactions = useMemo(
@@ -214,6 +348,7 @@ export function useLedger() {
     adapter,
     transactions,
     monthTransactions,
+    categories,
     settings,
     selectedMonth,
     setSelectedMonth,
@@ -227,6 +362,10 @@ export function useLedger() {
     deleteTransaction,
     undoDelete,
     updateBudget,
+    addCategory,
+    updateCategory,
+    deleteCategory,
+    resetCategories,
     exportBackup,
     importBackup,
     clearAllData,

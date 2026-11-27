@@ -1,31 +1,68 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Check,
   CheckCircle2,
   Cloud,
   Database,
   Download,
   FileSpreadsheet,
+  Pencil,
+  Plus,
   RotateCcw,
+  Smartphone,
+  Tags,
   Trash2,
   Upload,
   X,
 } from "lucide-react";
 import type {
   BudgetSettings,
+  CategoryId,
+  CategoryMeta,
   LedgerBackup,
   Transaction,
+  TransactionType,
 } from "@/types/ledger";
+import {
+  CATEGORY_COLOR_PALETTE,
+  getCategoriesByType,
+} from "@/lib/categories";
 import { toDateString, transactionsToCSV } from "@/lib/format";
+
+export type SettingsTab = "general" | "categories";
 
 interface SettingsBackupModalProps {
   open: boolean;
+  initialTab?: SettingsTab;
   onClose: () => void;
   settings: BudgetSettings;
+  categories: CategoryMeta[];
   totalCount: number;
   transactions: Transaction[];
+  canInstallPwa: boolean;
+  isPwaInstalled: boolean;
+  onInstallPwa: () => void;
   onUpdateBudget: (monthlyBudget: number) => Promise<void>;
+  onAddCategory: (input: {
+    label: string;
+    shortLabel?: string;
+    type: TransactionType;
+    color: string;
+    keywords: string[];
+  }) => Promise<CategoryMeta>;
+  onUpdateCategory: (
+    id: CategoryId,
+    patch: {
+      label: string;
+      shortLabel?: string;
+      color: string;
+      keywords: string[];
+    }
+  ) => Promise<void>;
+  onDeleteCategory: (id: CategoryId) => Promise<void>;
+  onResetCategories: () => Promise<void>;
   onExportBackup: () => Promise<LedgerBackup>;
   onImportBackup: (raw: unknown, mode: "merge" | "replace") => Promise<number>;
   onClearAll: () => Promise<void>;
@@ -46,21 +83,70 @@ function downloadBlob(content: string, filename: string, mime: string) {
 
 export function SettingsBackupModal({
   open,
+  initialTab = "general",
   onClose,
   settings,
+  categories,
   totalCount,
   transactions,
+  canInstallPwa,
+  isPwaInstalled,
+  onInstallPwa,
   onUpdateBudget,
+  onAddCategory,
+  onUpdateCategory,
+  onDeleteCategory,
+  onResetCategories,
   onExportBackup,
   onImportBackup,
   onClearAll,
   onLoadSamples,
 }: SettingsBackupModalProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
   const [budgetInput, setBudgetInput] = useState(String(settings.monthlyBudget));
   const [importMode, setImportMode] = useState<"merge" | "replace">("merge");
   const [confirmClear, setConfirmClear] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Category manager state
+  const [catTypeTab, setCatTypeTab] = useState<TransactionType>("expense");
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [newLabel, setNewLabel] = useState("");
+  const [newColor, setNewColor] = useState<string>(CATEGORY_COLOR_PALETTE[2]);
+  const [newKeywords, setNewKeywords] = useState("");
+
+  const [editingCatId, setEditingCatId] = useState<CategoryId | null>(null);
+  const [editLabel, setEditLabel] = useState("");
+  const [editColor, setEditColor] = useState<string>(CATEGORY_COLOR_PALETTE[0]);
+  const [editKeywords, setEditKeywords] = useState("");
+  const [confirmDeleteCatId, setConfirmDeleteCatId] =
+    useState<CategoryId | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setActiveTab(initialTab);
+      setBudgetInput(String(settings.monthlyBudget));
+      setConfirmClear(false);
+      setErrorMsg(null);
+      setEditingCatId(null);
+      setConfirmDeleteCatId(null);
+      setShowAddForm(false);
+    }
+  }, [open, initialTab, settings.monthlyBudget]);
+
+  const txCountByCategory = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const tx of transactions) {
+      map.set(tx.category, (map.get(tx.category) ?? 0) + 1);
+    }
+    return map;
+  }, [transactions]);
+
+  const visibleCategories = useMemo(
+    () => getCategoriesByType(categories, catTypeTab),
+    [categories, catTypeTab]
+  );
 
   if (!open) return null;
 
@@ -83,7 +169,7 @@ export function SettingsBackupModal({
   };
 
   const handleDownloadCsv = () => {
-    const csv = transactionsToCSV(transactions);
+    const csv = transactionsToCSV(transactions, categories);
     const stamp = toDateString(new Date());
     downloadBlob(
       csv,
@@ -112,25 +198,68 @@ export function SettingsBackupModal({
     }
   };
 
+  const handleCreateCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newLabel.trim()) return;
+    const kwList = newKeywords
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    await onAddCategory({
+      label: newLabel.trim(),
+      type: catTypeTab,
+      color: newColor,
+      keywords: kwList,
+    });
+    setNewLabel("");
+    setNewKeywords("");
+    setShowAddForm(false);
+  };
+
+  const startEditCategory = (cat: CategoryMeta) => {
+    setEditingCatId(cat.id);
+    setEditLabel(cat.label);
+    setEditColor(cat.color);
+    setEditKeywords(cat.keywords.join(", "));
+    setConfirmDeleteCatId(null);
+    setShowAddForm(false);
+  };
+
+  const handleSaveCategoryEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingCatId || !editLabel.trim()) return;
+    const kwList = editKeywords
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    await onUpdateCategory(editingCatId, {
+      label: editLabel.trim(),
+      color: editColor,
+      keywords: kwList,
+    });
+    setEditingCatId(null);
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="설정 및 백업"
+      aria-label="설정 및 카테고리 관리"
     >
       <div
-        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-[#121826] sm:rounded-2xl"
+        className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-[#121826] sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-5 flex items-center justify-between">
+        {/* Modal Header */}
+        <div className="flex items-center justify-between border-b border-slate-200/80 px-5 pt-5 pb-3.5 dark:border-slate-800">
           <div>
             <h3 className="text-base font-bold text-slate-900 dark:text-white">
-              설정 및 데이터 백업
+              설정 · 카테고리 · 백업
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Local-First 저장소 관리 및 JSON/CSV 내보내기
+              예산, 커스텀 카테고리 및 Local-First 데이터 관리
             </p>
           </div>
           <button
@@ -143,204 +272,569 @@ export function SettingsBackupModal({
           </button>
         </div>
 
-        <div className="space-y-5">
-          {/* 1. Monthly Budget */}
-          <form
-            onSubmit={handleSaveBudget}
-            className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-[#0C1019]"
-          >
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
-              월 목표 예산 (원)
-            </label>
-            <div className="mt-2 flex gap-2">
-              <input
-                type="number"
-                min={0}
-                step={10000}
-                value={budgetInput}
-                onChange={(e) => setBudgetInput(e.target.value)}
-                className="font-mono-num h-9 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-              />
-              <button
-                type="submit"
-                className="rounded-lg bg-blue-600 px-3.5 text-xs font-semibold text-white hover:bg-blue-700"
-              >
-                저장
-              </button>
-            </div>
-          </form>
-
-          {/* 2. Storage Adapter Architecture Status */}
-          <div className="rounded-xl border border-slate-200/80 p-4 dark:border-slate-800">
-            <div className="mb-3 flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                스토리지 어댑터 (`StorageAdapter`)
-              </span>
-              <span className="font-mono-num text-[11px] text-slate-400">
-                총 {totalCount}건 저장됨
-              </span>
-            </div>
-
-            <div className="space-y-2">
-              <div className="flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/8 px-3 py-2.5">
-                <div className="flex items-center gap-2.5">
-                  <Database className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                  <div>
-                    <p className="text-xs font-bold text-slate-900 dark:text-white">
-                      Local IndexedDB (Dexie)
-                    </p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      오프라인 동작 · 외부 서버 전송 없음
-                    </p>
-                  </div>
-                </div>
-                <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                  <CheckCircle2 className="h-3 w-3" />
-                  활성
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between rounded-lg border border-dashed border-slate-200 px-3 py-2 dark:border-slate-800">
-                <div className="flex items-center gap-2.5 opacity-75">
-                  <Cloud className="h-4 w-4 text-slate-400" />
-                  <div>
-                    <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      Google Drive API / Supabase Sync
-                    </p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-500">
-                      어댑터 인터페이스 분리 완료 · 추후 클라우드 연동 확장 가능
-                    </p>
-                  </div>
-                </div>
-                <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-                  확장 슬롯
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* 3. Export & Import */}
-          <div className="rounded-xl border border-slate-200/80 p-4 dark:border-slate-800">
-            <h4 className="mb-3 text-xs font-bold text-slate-700 dark:text-slate-200">
-              백업 및 복원
-            </h4>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <button
-                type="button"
-                onClick={() => void handleDownloadJson()}
-                className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-              >
-                <Download className="h-3.5 w-3.5 text-blue-500" />
-                JSON 백업 다운로드
-              </button>
-              <button
-                type="button"
-                onClick={handleDownloadCsv}
-                className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-              >
-                <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-500" />
-                CSV 엑셀 내보내기
-              </button>
-            </div>
-
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 p-2.5 dark:bg-[#0C1019]">
-              <div className="flex items-center gap-2 text-xs">
-                <span className="font-semibold text-slate-600 dark:text-slate-400">
-                  복원 방식:
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setImportMode("merge")}
-                  className={`rounded-md px-2 py-0.5 font-semibold ${
-                    importMode === "merge"
-                      ? "bg-blue-600 text-white"
-                      : "text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800"
-                  }`}
-                >
-                  병합
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setImportMode("replace")}
-                  className={`rounded-md px-2 py-0.5 font-semibold ${
-                    importMode === "replace"
-                      ? "bg-blue-600 text-white"
-                      : "text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800"
-                  }`}
-                >
-                  덮어쓰기
-                </button>
-              </div>
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
-              >
-                <Upload className="h-3.5 w-3.5" />
-                JSON 불러오기
-              </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="application/json,.json"
-                onChange={handleFileSelected}
-                className="hidden"
-              />
-            </div>
-
-            {errorMsg && (
-              <p className="mt-2 text-xs font-medium text-rose-500">
-                {errorMsg}
-              </p>
-            )}
-          </div>
-
-          {/* 4. Demo / Reset */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-4 dark:border-slate-800">
+        {/* Top Tabs */}
+        <div className="px-5 pt-3.5">
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-900">
             <button
               type="button"
-              onClick={async () => {
-                await onLoadSamples();
-                onClose();
-              }}
-              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+              onClick={() => setActiveTab("general")}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-all ${
+                activeTab === "general"
+                  ? "bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white"
+                  : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+              }`}
             >
-              <RotateCcw className="h-3.5 w-3.5" />
-              샘플 데이터 채우기
+              <Database className="h-3.5 w-3.5" />
+              일반 · 백업
             </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("categories")}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-all ${
+                activeTab === "categories"
+                  ? "bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white"
+                  : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+              }`}
+            >
+              <Tags className="h-3.5 w-3.5" />
+              카테고리 관리 ({categories.length})
+            </button>
+          </div>
+        </div>
 
-            {confirmClear ? (
-              <div className="flex items-center gap-1.5">
+        {/* Scrollable Content */}
+        <div className="flex-1 overflow-y-auto p-5">
+          {activeTab === "general" ? (
+            <div className="space-y-4">
+              {/* PWA Install Status Card */}
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-blue-500/25 bg-blue-500/8 p-3.5 dark:border-blue-500/30 dark:bg-blue-500/10">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-600/15 text-blue-600 dark:text-blue-400">
+                    <Smartphone className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <p className="text-xs font-bold text-slate-900 dark:text-white">
+                      웹앱(PWA) 설치
+                    </p>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                      {isPwaInstalled
+                        ? "앱 모드로 실행 중입니다."
+                        : canInstallPwa
+                          ? "홈 화면·앱 서랍에 독립 앱으로 설치할 수 있습니다."
+                          : "브라우저 메뉴의 ‘앱 설치’ 또는 주소창 설치 아이콘을 눌러 설치하세요."}
+                    </p>
+                  </div>
+                </div>
+                {isPwaInstalled ? (
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                    <CheckCircle2 className="h-3 w-3" />
+                    설치됨
+                  </span>
+                ) : canInstallPwa ? (
+                  <button
+                    type="button"
+                    onClick={onInstallPwa}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    설치
+                  </button>
+                ) : null}
+              </div>
+
+              {/* 1. Monthly Budget */}
+              <form
+                onSubmit={handleSaveBudget}
+                className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-[#0C1019]"
+              >
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                  월 목표 예산 (원)
+                </label>
+                <div className="mt-2 flex gap-2">
+                  <input
+                    type="number"
+                    min={0}
+                    step={10000}
+                    value={budgetInput}
+                    onChange={(e) => setBudgetInput(e.target.value)}
+                    className="font-mono-num h-9 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                  />
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-blue-600 px-3.5 text-xs font-semibold text-white hover:bg-blue-700"
+                  >
+                    저장
+                  </button>
+                </div>
+              </form>
+
+              {/* 2. Storage Adapter Architecture Status */}
+              <div className="rounded-xl border border-slate-200/80 p-4 dark:border-slate-800">
+                <div className="mb-3 flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                    스토리지 어댑터 (StorageAdapter)
+                  </span>
+                  <span className="font-mono-num text-[11px] text-slate-400">
+                    총 {totalCount}건 저장됨
+                  </span>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/8 px-3 py-2.5">
+                    <div className="flex items-center gap-2.5">
+                      <Database className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                      <div>
+                        <p className="text-xs font-bold text-slate-900 dark:text-white">
+                          Local IndexedDB (Dexie)
+                        </p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          오프라인 동작 · 외부 서버 전송 없음
+                        </p>
+                      </div>
+                    </div>
+                    <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                      <CheckCircle2 className="h-3 w-3" />
+                      활성
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between rounded-lg border border-dashed border-slate-200 px-3 py-2 dark:border-slate-800">
+                    <div className="flex items-center gap-2.5 opacity-75">
+                      <Cloud className="h-4 w-4 text-slate-400" />
+                      <div>
+                        <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          Google Drive API / Supabase Sync
+                        </p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-500">
+                          어댑터 인터페이스 분리 완료 · 추후 클라우드 연동 확장 가능
+                        </p>
+                      </div>
+                    </div>
+                    <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                      확장 슬롯
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* 3. Export & Import */}
+              <div className="rounded-xl border border-slate-200/80 p-4 dark:border-slate-800">
+                <h4 className="mb-3 text-xs font-bold text-slate-700 dark:text-slate-200">
+                  백업 및 복원
+                </h4>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleDownloadJson()}
+                    className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    <Download className="h-3.5 w-3.5 text-blue-500" />
+                    JSON 백업 다운로드
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadCsv}
+                    className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-500" />
+                    CSV 엑셀 내보내기
+                  </button>
+                </div>
+
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 p-2.5 dark:bg-[#0C1019]">
+                  <div className="flex items-center gap-2 text-xs">
+                    <span className="font-semibold text-slate-600 dark:text-slate-400">
+                      복원 방식:
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setImportMode("merge")}
+                      className={`rounded-md px-2 py-0.5 font-semibold ${
+                        importMode === "merge"
+                          ? "bg-blue-600 text-white"
+                          : "text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800"
+                      }`}
+                    >
+                      병합
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setImportMode("replace")}
+                      className={`rounded-md px-2 py-0.5 font-semibold ${
+                        importMode === "replace"
+                          ? "bg-blue-600 text-white"
+                          : "text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800"
+                      }`}
+                    >
+                      덮어쓰기
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    JSON 불러오기
+                  </button>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="application/json,.json"
+                    onChange={handleFileSelected}
+                    className="hidden"
+                  />
+                </div>
+
+                {errorMsg && (
+                  <p className="mt-2 text-xs font-medium text-rose-500">
+                    {errorMsg}
+                  </p>
+                )}
+              </div>
+
+              {/* 4. Demo / Reset */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-4 dark:border-slate-800">
                 <button
                   type="button"
                   onClick={async () => {
-                    await onClearAll();
-                    setConfirmClear(false);
+                    await onLoadSamples();
                     onClose();
                   }}
-                  className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"
+                  className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
                 >
-                  정말 전체 삭제
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  샘플 데이터 채우기
                 </button>
+
+                {confirmClear ? (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await onClearAll();
+                        setConfirmClear(false);
+                        onClose();
+                      }}
+                      className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"
+                    >
+                      정말 전체 삭제
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmClear(false)}
+                      className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    >
+                      취소
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClear(true)}
+                    className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-500/10 dark:text-rose-400"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    전체 초기화
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            /* CATEGORY MANAGER TAB */
+            <div className="space-y-4">
+              {/* Sub-bar: Expense / Income toggle + Add button */}
+              <div className="flex items-center justify-between gap-2">
+                <div className="inline-flex rounded-lg border border-slate-200/80 bg-slate-100/70 p-0.5 text-xs dark:border-slate-800 dark:bg-slate-900">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCatTypeTab("expense");
+                      setEditingCatId(null);
+                      setConfirmDeleteCatId(null);
+                    }}
+                    className={`rounded-md px-3 py-1 font-semibold transition-all ${
+                      catTypeTab === "expense"
+                        ? "bg-white text-rose-600 shadow-xs dark:bg-slate-800 dark:text-rose-400"
+                        : "text-slate-500 dark:text-slate-400"
+                    }`}
+                  >
+                    지출
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCatTypeTab("income");
+                      setEditingCatId(null);
+                      setConfirmDeleteCatId(null);
+                    }}
+                    className={`rounded-md px-3 py-1 font-semibold transition-all ${
+                      catTypeTab === "income"
+                        ? "bg-white text-emerald-600 shadow-xs dark:bg-slate-800 dark:text-emerald-400"
+                        : "text-slate-500 dark:text-slate-400"
+                    }`}
+                  >
+                    수입
+                  </button>
+                </div>
+
                 <button
                   type="button"
-                  onClick={() => setConfirmClear(false)}
-                  className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  onClick={() => {
+                    setShowAddForm((prev) => !prev);
+                    setEditingCatId(null);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
                 >
-                  취소
+                  <Plus className="h-3.5 w-3.5" />
+                  새 카테고리
                 </button>
               </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setConfirmClear(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-500/10 dark:text-rose-400"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                전체 초기화
-              </button>
-            )}
-          </div>
+
+              {/* Add New Category Form */}
+              {showAddForm && (
+                <form
+                  onSubmit={handleCreateCategory}
+                  className="space-y-3 rounded-xl border border-blue-500/35 bg-blue-500/6 p-3.5 dark:bg-blue-500/10"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-blue-700 dark:text-blue-300">
+                      새 {catTypeTab === "expense" ? "지출" : "수입"} 카테고리 추가
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowAddForm(false)}
+                      className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  <input
+                    type="text"
+                    required
+                    value={newLabel}
+                    onChange={(e) => setNewLabel(e.target.value)}
+                    placeholder="카테고리 이름 (예: 반려동물, 자기계발)"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-[#0B0F18] dark:text-white"
+                    autoFocus
+                  />
+
+                  <input
+                    type="text"
+                    value={newKeywords}
+                    onChange={(e) => setNewKeywords(e.target.value)}
+                    placeholder="3초 입력 자동 매칭 키워드 (쉼표 구분, 예: 사료, 간식, 병원)"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-[#0B0F18] dark:text-white"
+                  />
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap gap-1.5">
+                      {CATEGORY_COLOR_PALETTE.map((hex) => (
+                        <button
+                          key={hex}
+                          type="button"
+                          onClick={() => setNewColor(hex)}
+                          style={{ backgroundColor: hex }}
+                          className={`flex h-6 w-6 items-center justify-center rounded-full transition-transform ${
+                            newColor === hex
+                              ? "scale-110 ring-2 ring-slate-900 ring-offset-2 dark:ring-white dark:ring-offset-[#121826]"
+                              : "opacity-80 hover:opacity-100"
+                          }`}
+                          aria-label={`색상 ${hex}`}
+                        >
+                          {newColor === hex && (
+                            <Check className="h-3 w-3 text-white" strokeWidth={3} />
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="submit"
+                      className="rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+                    >
+                      추가
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* Category List */}
+              <ul className="space-y-2">
+                {visibleCategories.map((cat) => {
+                  const isEditing = editingCatId === cat.id;
+                  const isConfirmDelete = confirmDeleteCatId === cat.id;
+                  const count = txCountByCategory.get(cat.id) ?? 0;
+
+                  if (isEditing) {
+                    return (
+                      <li
+                        key={cat.id}
+                        className="rounded-xl border border-blue-500/40 bg-slate-50 p-3 dark:bg-[#0C1019]"
+                      >
+                        <form
+                          onSubmit={handleSaveCategoryEdit}
+                          className="space-y-2.5"
+                        >
+                          <input
+                            type="text"
+                            required
+                            value={editLabel}
+                            onChange={(e) => setEditLabel(e.target.value)}
+                            className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                            autoFocus
+                          />
+                          <input
+                            type="text"
+                            value={editKeywords}
+                            onChange={(e) => setEditKeywords(e.target.value)}
+                            placeholder="자동 분류 키워드 (쉼표로 구분)"
+                            className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                          />
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap gap-1.5">
+                              {CATEGORY_COLOR_PALETTE.map((hex) => (
+                                <button
+                                  key={hex}
+                                  type="button"
+                                  onClick={() => setEditColor(hex)}
+                                  style={{ backgroundColor: hex }}
+                                  className={`flex h-5 w-5 items-center justify-center rounded-full ${
+                                    editColor === hex
+                                      ? "scale-110 ring-2 ring-slate-900 ring-offset-1 dark:ring-white dark:ring-offset-[#0C1019]"
+                                      : "opacity-75 hover:opacity-100"
+                                  }`}
+                                >
+                                  {editColor === hex && (
+                                    <Check
+                                      className="h-2.5 w-2.5 text-white"
+                                      strokeWidth={3}
+                                    />
+                                  )}
+                                </button>
+                              ))}
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setEditingCatId(null)}
+                                className="rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800"
+                              >
+                                취소
+                              </button>
+                              <button
+                                type="submit"
+                                className="rounded-lg bg-blue-600 px-3 py-1 text-xs font-semibold text-white hover:bg-blue-700"
+                              >
+                                저장
+                              </button>
+                            </div>
+                          </div>
+                        </form>
+                      </li>
+                    );
+                  }
+
+                  return (
+                    <li
+                      key={cat.id}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/60 px-3.5 py-2.5 dark:border-slate-800 dark:bg-[#0C1019]"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="h-2.5 w-2.5 shrink-0 rounded-full"
+                            style={{ backgroundColor: cat.color }}
+                          />
+                          <span className="truncate text-xs font-bold text-slate-900 dark:text-slate-100">
+                            {cat.label}
+                          </span>
+                          {cat.isSystemFallback && (
+                            <span className="rounded bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                              기본
+                            </span>
+                          )}
+                          {count > 0 && (
+                            <span className="font-mono-num text-[11px] text-slate-400">
+                              {count}건
+                            </span>
+                          )}
+                        </div>
+                        {cat.keywords.length > 0 && (
+                          <p className="mt-0.5 truncate text-[11px] text-slate-400 dark:text-slate-500">
+                            {cat.keywords.slice(0, 6).join(", ")}
+                            {cat.keywords.length > 6
+                              ? ` +${cat.keywords.length - 6}`
+                              : ""}
+                          </p>
+                        )}
+                      </div>
+
+                      {isConfirmDelete ? (
+                        <div className="flex shrink-0 items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await onDeleteCategory(cat.id);
+                              setConfirmDeleteCatId(null);
+                            }}
+                            className="rounded-lg bg-rose-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-rose-700"
+                            title={
+                              count > 0
+                                ? `기존 ${count}건은 기타 카테고리로 이동됩니다`
+                                : "카테고리 삭제"
+                            }
+                          >
+                            {count > 0 ? `삭제(${count}건 이동)` : "삭제"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteCatId(null)}
+                            className="rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800"
+                          >
+                            취소
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex shrink-0 items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => startEditCategory(cat)}
+                            className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                            aria-label={`${cat.label} 수정`}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          {!cat.isSystemFallback && (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteCatId(cat.id)}
+                              className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-400"
+                              aria-label={`${cat.label} 삭제`}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+
+              <div className="flex items-center justify-between border-t border-slate-200/80 pt-3 text-[11px] text-slate-400 dark:border-slate-800">
+                <span>키워드를 추가하면 3초 입력 시 자동 분류됩니다.</span>
+                <button
+                  type="button"
+                  onClick={() => void onResetCategories()}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  기본값 복원
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

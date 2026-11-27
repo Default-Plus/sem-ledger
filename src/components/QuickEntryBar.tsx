@@ -8,28 +8,33 @@ import {
   ChevronDown,
   CornerDownLeft,
   Plus,
+  Settings2,
   Sparkles,
   Tag,
   X,
 } from "lucide-react";
 import type {
   CategoryId,
+  CategoryMeta,
   Transaction,
   TransactionType,
 } from "@/types/ledger";
 import {
-  CATEGORIES,
   getCategoriesByType,
+  getCategoryBadgeStyle,
   getDefaultCategory,
+  resolveCategory,
 } from "@/lib/categories";
 import { formatKRW } from "@/lib/format";
 import { parseQuickEntry } from "@/lib/parser";
 
 interface QuickEntryBarProps {
+  categories: CategoryMeta[];
   onAdd: (
     tx: Omit<Transaction, "id" | "createdAt" | "updatedAt">
   ) => Promise<Transaction>;
   onOpenManual: () => void;
+  onOpenCategoryManager: () => void;
 }
 
 const QUICK_EXAMPLES = [
@@ -37,10 +42,15 @@ const QUICK_EXAMPLES = [
   "점심 국밥 9500",
   "지하철 1500",
   "어제 초밥 1.8만",
-  "+18.5만 주말알바",
+  "+18.5만 급여",
 ] as const;
 
-export function QuickEntryBar({ onAdd, onOpenManual }: QuickEntryBarProps) {
+export function QuickEntryBar({
+  categories,
+  onAdd,
+  onOpenManual,
+  onOpenCategoryManager,
+}: QuickEntryBarProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [rawInput, setRawInput] = useState("");
   const [overrideType, setOverrideType] = useState<TransactionType | null>(null);
@@ -50,7 +60,6 @@ export function QuickEntryBar({ onAdd, onOpenManual }: QuickEntryBarProps) {
   const [showCatPicker, setShowCatPicker] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  // Global "/" shortcut to jump straight to quick entry
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -68,26 +77,32 @@ export function QuickEntryBar({ onAdd, onOpenManual }: QuickEntryBarProps) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const parsed = useMemo(() => parseQuickEntry(rawInput), [rawInput]);
+  const parsed = useMemo(
+    () => parseQuickEntry(rawInput, categories),
+    [rawInput, categories]
+  );
 
   const effectiveType: TransactionType = overrideType ?? parsed.type;
   const effectiveCategory: CategoryId = useMemo(() => {
-    if (
-      overrideCategory &&
-      CATEGORIES[overrideCategory].type === effectiveType
-    ) {
-      return overrideCategory;
+    if (overrideCategory) {
+      const found = categories.find((c) => c.id === overrideCategory);
+      if (found && found.type === effectiveType) return found.id;
     }
-    if (CATEGORIES[parsed.category].type === effectiveType) {
-      return parsed.category;
+    const parsedCat = categories.find((c) => c.id === parsed.category);
+    if (parsedCat && parsedCat.type === effectiveType) {
+      return parsedCat.id;
     }
     return getDefaultCategory(effectiveType);
-  }, [overrideCategory, parsed.category, effectiveType]);
+  }, [overrideCategory, parsed.category, effectiveType, categories]);
 
-  const categoryMeta = CATEGORIES[effectiveCategory];
+  const categoryMeta = resolveCategory(
+    categories,
+    effectiveCategory,
+    effectiveType
+  );
   const availableCategories = useMemo(
-    () => getCategoriesByType(effectiveType),
-    [effectiveType]
+    () => getCategoriesByType(categories, effectiveType),
+    [categories, effectiveType]
   );
 
   const handleInputChange = (val: string) => {
@@ -143,7 +158,6 @@ export function QuickEntryBar({ onAdd, onOpenManual }: QuickEntryBarProps) {
       aria-label="3초 빠른 입력"
       className="relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm shadow-slate-900/[0.03] transition-all dark:border-slate-800/90 dark:bg-[#111622] dark:shadow-none sm:p-5"
     >
-      {/* Top micro header */}
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="inline-flex items-center gap-1 rounded-md bg-blue-600/10 px-2 py-0.5 text-[11px] font-semibold text-blue-600 dark:bg-blue-500/15 dark:text-blue-400">
@@ -164,7 +178,6 @@ export function QuickEntryBar({ onAdd, onOpenManual }: QuickEntryBarProps) {
         </button>
       </div>
 
-      {/* Main Input Form */}
       <form onSubmit={handleSubmit}>
         <div className="group relative flex items-center rounded-xl border border-slate-200 bg-slate-50/70 transition-all focus-within:border-blue-500 focus-within:bg-white focus-within:ring-4 focus-within:ring-blue-500/12 dark:border-slate-700/80 dark:bg-[#0B0F18] dark:focus-within:border-blue-500 dark:focus-within:bg-[#0E131F] dark:focus-within:ring-blue-500/15">
           <input
@@ -172,7 +185,7 @@ export function QuickEntryBar({ onAdd, onOpenManual }: QuickEntryBarProps) {
             type="text"
             value={rawInput}
             onChange={(e) => handleInputChange(e.target.value)}
-            placeholder='예: "투썸 아아 4500"  "어제 초밥 1.8만"  "+18.5만 주말알바"'
+            placeholder='예: "투썸 아아 4500"  "어제 초밥 1.8만"  "+18.5만 급여"'
             className="h-13 w-full bg-transparent pl-4 pr-28 text-[15px] font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-white dark:placeholder:text-slate-500 sm:h-14 sm:text-base"
             autoComplete="off"
           />
@@ -205,11 +218,9 @@ export function QuickEntryBar({ onAdd, onOpenManual }: QuickEntryBarProps) {
         </div>
       </form>
 
-      {/* Live Parsed Preview Strip */}
       {rawInput.trim() ? (
         <div className="mt-3 space-y-2.5">
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/70 bg-slate-50/80 px-3 py-2.5 text-xs dark:border-slate-800/80 dark:bg-[#0C1019]">
-            {/* Type Toggle Pill */}
             <button
               type="button"
               onClick={handleToggleType}
@@ -228,7 +239,6 @@ export function QuickEntryBar({ onAdd, onOpenManual }: QuickEntryBarProps) {
               {effectiveType === "income" ? "수입" : "지출"}
             </button>
 
-            {/* Amount */}
             <span
               className={`font-mono-num text-sm font-bold ${
                 !parsed.valid
@@ -245,11 +255,11 @@ export function QuickEntryBar({ onAdd, onOpenManual }: QuickEntryBarProps) {
 
             <span className="text-slate-300 dark:text-slate-700">·</span>
 
-            {/* Category Pill (Clickable Override) */}
             <button
               type="button"
               onClick={() => setShowCatPicker((prev) => !prev)}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-semibold transition-all hover:opacity-85 ${categoryMeta.bgClass} ${categoryMeta.textClass}`}
+              style={getCategoryBadgeStyle(categoryMeta.color)}
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-semibold transition-all hover:opacity-85"
               title="클릭하여 카테고리 변경"
             >
               <span
@@ -260,13 +270,11 @@ export function QuickEntryBar({ onAdd, onOpenManual }: QuickEntryBarProps) {
               <ChevronDown className="h-3 w-3 opacity-70" />
             </button>
 
-            {/* Date */}
             <span className="inline-flex items-center gap-1 rounded-lg bg-slate-200/60 px-2 py-1 font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
               <Calendar className="h-3 w-3" />
               {parsed.dateLabel}
             </span>
 
-            {/* Memo */}
             <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300">
               <Tag className="h-3 w-3 text-slate-400" />
               <span className="max-w-[180px] truncate font-medium">
@@ -281,9 +289,8 @@ export function QuickEntryBar({ onAdd, onOpenManual }: QuickEntryBarProps) {
             )}
           </div>
 
-          {/* Inline Category Quick Picker */}
           {showCatPicker && (
-            <div className="flex flex-wrap gap-1.5 rounded-xl border border-slate-200/80 bg-white p-2.5 dark:border-slate-800 dark:bg-[#0D121D]">
+            <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white p-2.5 dark:border-slate-800 dark:bg-[#0D121D]">
               {availableCategories.map((cat) => {
                 const active = cat.id === effectiveCategory;
                 return (
@@ -309,11 +316,18 @@ export function QuickEntryBar({ onAdd, onOpenManual }: QuickEntryBarProps) {
                   </button>
                 );
               })}
+              <button
+                type="button"
+                onClick={onOpenCategoryManager}
+                className="ml-auto inline-flex items-center gap-1 rounded-lg border border-dashed border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-500 hover:border-blue-500 hover:text-blue-600 dark:border-slate-700 dark:text-slate-400 dark:hover:border-blue-400 dark:hover:text-blue-400"
+              >
+                <Settings2 className="h-3 w-3" />
+                카테고리 편집
+              </button>
             </div>
           )}
         </div>
       ) : (
-        /* Quick Preset Chips */
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
           <span className="mr-1 text-[11px] font-medium text-slate-400 dark:text-slate-500">
             빠른 예시:

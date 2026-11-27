@@ -9,8 +9,8 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import type { CategoryId, Transaction } from "@/types/ledger";
-import { CATEGORIES } from "@/lib/categories";
+import type { CategoryId, CategoryMeta, Transaction } from "@/types/ledger";
+import { getCategoryBadgeStyle, resolveCategory } from "@/lib/categories";
 import {
   formatDateGroupLabel,
   formatKRW,
@@ -19,6 +19,7 @@ import {
 
 interface TransactionListProps {
   transactions: Transaction[];
+  categories: CategoryMeta[];
   selectedDate: string | null;
   selectedCategory: CategoryId | null;
   onClearDate: () => void;
@@ -30,6 +31,7 @@ interface TransactionListProps {
 
 export function TransactionList({
   transactions,
+  categories,
   selectedDate,
   selectedCategory,
   onClearDate,
@@ -50,7 +52,11 @@ export function TransactionList({
       if (selectedDate && tx.date !== selectedDate) return false;
       if (selectedCategory && tx.category !== selectedCategory) return false;
       if (q) {
-        const catLabel = CATEGORIES[tx.category]?.label.toLowerCase() ?? "";
+        const catLabel = resolveCategory(
+          categories,
+          tx.category,
+          tx.type
+        ).label.toLowerCase();
         if (
           !tx.memo.toLowerCase().includes(q) &&
           !catLabel.includes(q) &&
@@ -61,7 +67,7 @@ export function TransactionList({
       }
       return true;
     });
-  }, [transactions, typeFilter, selectedDate, selectedCategory, search]);
+  }, [transactions, categories, typeFilter, selectedDate, selectedCategory, search]);
 
   const grouped = useMemo(() => {
     const map = new Map<string, Transaction[]>();
@@ -105,7 +111,7 @@ export function TransactionList({
               onClick={onClearCategory}
               className="inline-flex items-center gap-1 rounded-md bg-violet-500/12 px-2 py-0.5 text-xs font-semibold text-violet-600 hover:bg-violet-500/20 dark:text-violet-400"
             >
-              {CATEGORIES[selectedCategory].label}
+              {resolveCategory(categories, selectedCategory).label}
               <X className="h-3 w-3" />
             </button>
           )}
@@ -215,7 +221,7 @@ export function TransactionList({
                 {/* Rows */}
                 <ul className="space-y-1">
                   {items.map((tx) => {
-                    const cat = CATEGORIES[tx.category];
+                    const cat = resolveCategory(categories, tx.category, tx.type);
                     return (
                       <li
                         key={tx.id}
@@ -223,7 +229,8 @@ export function TransactionList({
                       >
                         <div className="flex min-w-0 items-center gap-3">
                           <div
-                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-bold ${cat.bgClass} ${cat.textClass}`}
+                            style={getCategoryBadgeStyle(cat.color)}
+                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-bold"
                           >
                             {cat.shortLabel.slice(0, 2)}
                           </div>

@@ -4,6 +4,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Database,
+  Download,
   Moon,
   Settings2,
   Sun,
@@ -19,6 +20,8 @@ interface HeaderProps {
   mounted: boolean;
   onOpenSettings: () => void;
   providerLabel: string;
+  canInstallPwa: boolean;
+  onInstallPwa: () => void;
 }
 
 export function Header({
@@ -29,6 +32,8 @@ export function Header({
   mounted,
   onOpenSettings,
   providerLabel,
+  canInstallPwa,
+  onInstallPwa,
 }: HeaderProps) {
   const currentMonth = toMonthKey(new Date());
   const isCurrentMonth = selectedMonth === currentMonth;
@@ -123,6 +128,17 @@ export function Header({
 
         {/* Actions */}
         <div className="flex items-center gap-1.5">
+          {canInstallPwa && (
+            <button
+              type="button"
+              onClick={onInstallPwa}
+              className="flex h-9 items-center gap-1.5 rounded-xl bg-blue-600 px-3 text-xs font-semibold text-white shadow-xs shadow-blue-600/25 transition-all hover:bg-blue-700 active:scale-[0.98]"
+              aria-label="Sem 앱 설치"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">앱 설치</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={onToggleTheme}

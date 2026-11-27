@@ -1,5 +1,5 @@
-import type { CategoryId, Transaction } from "@/types/ledger";
-import { CATEGORIES } from "./categories";
+import type { CategoryId, CategoryMeta, Transaction } from "@/types/ledger";
+import { DEFAULT_CATEGORIES, resolveCategory } from "./categories";
 import { getDaysInMonth, shiftMonthKey, toDateString, toMonthKey } from "./format";
 
 export interface CategoryBreakdownItem {
@@ -41,6 +41,7 @@ export function computeMonthlySummary(
   allTransactions: Transaction[],
   monthKey: string,
   monthlyBudget: number,
+  categories: CategoryMeta[] = DEFAULT_CATEGORIES,
   now: Date = new Date()
 ): MonthlySummary {
   const monthTxs = allTransactions.filter((tx) =>
@@ -115,9 +116,9 @@ export function computeMonthlySummary(
     catTotals.entries()
   )
     .map(([category, { amount, count }]) => {
-      const meta = CATEGORIES[category];
+      const meta = resolveCategory(categories, category, "expense");
       return {
-        category,
+        category: meta.id,
         label: meta.label,
         shortLabel: meta.shortLabel,
         color: meta.color,

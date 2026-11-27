@@ -1,5 +1,11 @@
-const CACHE_NAME = "sem-ledger-v1";
-const STATIC_ASSETS = ["/", "/manifest.json", "/icons/icon-192.svg"];
+const CACHE_NAME = "sem-ledger-v2";
+const STATIC_ASSETS = [
+  "/",
+  "/manifest.json",
+  "/icons/icon-192.png",
+  "/icons/icon-512.png",
+  "/icons/icon-maskable-512.png",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -25,6 +31,21 @@ self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+
+  if (event.request.mode === "navigate") {
+    event.respondWith(
+      fetch(event.request)
+        .then((response) => {
+          if (response.ok) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put("/", clone));
+          }
+          return response;
+        })
+        .catch(() => caches.match("/") || caches.match(event.request))
+    );
+    return;
+  }
 
   event.respondWith(
     fetch(event.request)
