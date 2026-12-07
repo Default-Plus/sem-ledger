@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { CalendarDays, LayoutGrid, RotateCcw, Sparkles, X } from "lucide-react";
 import type { CategoryId, Transaction } from "@/types/ledger";
+import { useDriveSync } from "@/hooks/useDriveSync";
 import { useLedger } from "@/hooks/useLedger";
 import { usePwaInstall } from "@/hooks/usePwaInstall";
 import { useTheme } from "@/hooks/useTheme";
@@ -25,6 +26,13 @@ export function FlowLedgerApp() {
   const { theme, toggleTheme, mounted } = useTheme();
   const ledger = useLedger();
   const pwa = usePwaInstall();
+  const drive = useDriveSync({
+    adapter: ledger.adapter,
+    localMutationTick: ledger.localMutationTick,
+    buildLocalSnapshot: ledger.buildLocalSnapshot,
+    applySyncedSnapshot: ledger.applySyncedSnapshot,
+    onToast: ledger.showToast,
+  });
 
   const [activeView, setActiveView] = useState<ActiveView>("overview");
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -90,6 +98,9 @@ export function FlowLedgerApp() {
         providerLabel={ledger.adapter.label}
         canInstallPwa={pwa.canInstall}
         onInstallPwa={() => void pwa.triggerInstall()}
+        driveSync={drive.state}
+        onSyncNow={() => void drive.syncNow()}
+        onReconnectDrive={() => void drive.connect()}
       />
 
       <main className="mx-auto max-w-6xl space-y-5 px-4 pt-5 sm:px-6">
@@ -230,6 +241,10 @@ export function FlowLedgerApp() {
         canInstallPwa={pwa.canInstall}
         isPwaInstalled={pwa.isInstalled}
         onInstallPwa={() => void pwa.triggerInstall()}
+        driveSync={drive.state}
+        onConnectDrive={drive.connect}
+        onSyncNow={drive.syncNow}
+        onDisconnectDrive={drive.disconnect}
         onUpdateBudget={ledger.updateBudget}
         onAddCategory={ledger.addCategory}
         onUpdateCategory={ledger.updateCategory}

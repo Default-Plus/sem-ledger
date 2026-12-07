@@ -5,7 +5,9 @@ import type {
   BudgetSettings,
   CategoryId,
   CategoryMeta,
+  DeletedRecord,
   LedgerBackup,
+  SyncSnapshot,
   Transaction,
   TransactionType,
 } from "@/types/ledger";
@@ -46,6 +48,11 @@ export function useLedger() {
   const [loading, setLoading] = useState(true);
   const [isSampleMode, setIsSampleMode] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
+  const [localMutationTick, setLocalMutationTick] = useState(0);
+
+  const bumpLocalMutation = useCallback(() => {
+    setLocalMutationTick((n) => n + 1);
+  }, []);
 
   const showToast = useCallback((message: string, undoTx?: Transaction) => {
     const id = Date.now();
@@ -92,6 +99,37 @@ export function useLedger() {
     void reload();
   }, [reload]);
 
+  const recordDeletion = useCallback(
+    async (ids: string[], deletedAt: number) => {
+      const existing =
+        (await adapter.getMeta<DeletedRecord[]>("deletedIds")) ?? [];
+      const map = new Map<string, number>();
+      for (const rec of existing) {
+        map.set(rec.id, rec.deletedAt);
+      }
+      for (const id of ids) {
+        map.set(id, deletedAt);
+      }
+      const next: DeletedRecord[] = Array.from(map.entries()).map(
+        ([id, ts]) => ({ id, deletedAt: ts })
+      );
+      await adapter.setMeta("deletedIds", next);
+    },
+    [adapter]
+  );
+
+  const removeDeletionTombstone = useCallback(
+    async (id: string) => {
+      const existing =
+        (await adapter.getMeta<DeletedRecord[]>("deletedIds")) ?? [];
+      const next = existing.filter((rec) => rec.id !== id);
+      if (next.length !== existing.length) {
+        await adapter.setMeta("deletedIds", next);
+      }
+    },
+    [adapter]
+  );
+
   const addTransaction = useCallback(
     async (
       input: Omit<Transaction, "id" | "createdAt" | "updatedAt">
@@ -116,12 +154,13 @@ export function useLedger() {
       if (txMonth !== selectedMonth) {
         setSelectedMonth(txMonth);
       }
+      bumpLocalMutation();
       showToast(
         `${tx.memo} (${tx.type === "income" ? "+" : "-"}${tx.amount.toLocaleString("ko-KR")}원) 저장됨`
       );
       return tx;
     },
-    [adapter, selectedMonth, showToast]
+    [adapter, selectedMonth, bumpLocalMutation, showToast]
   );
 
   const updateTransaction = useCallback(
@@ -135,48 +174,58 @@ export function useLedger() {
             (a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt
           )
       );
+      bumpLocalMutation();
       showToast("내역이 수정되었습니다.");
     },
-    [adapter, showToast]
+    [adapter, bumpLocalMutation, showToast]
   );
 
   const deleteTransaction = useCallback(
     async (id: string) => {
       const target = transactions.find((t) => t.id === id);
+      const now = Date.now();
       await adapter.deleteTransaction(id);
+      await recordDeletion([id], now);
       setTransactions((prev) => prev.filter((item) => item.id !== id));
+      bumpLocalMutation();
       if (target) {
         showToast(`"${target.memo}" 삭제됨`, target);
       }
     },
-    [adapter, transactions, showToast]
+    [adapter, transactions, recordDeletion, bumpLocalMutation, showToast]
   );
 
   const undoDelete = useCallback(async () => {
     if (!toast?.undoTx) return;
-    const restored = toast.undoTx;
+    const restored: Transaction = {
+      ...toast.undoTx,
+      updatedAt: Date.now(),
+    };
     await adapter.upsertTransaction(restored);
+    await removeDeletionTombstone(restored.id);
     setTransactions((prev) =>
       [restored, ...prev].sort(
         (a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt
       )
     );
+    bumpLocalMutation();
     setToast(null);
-  }, [adapter, toast]);
+  }, [adapter, toast, removeDeletionTombstone, bumpLocalMutation]);
 
   const updateBudget = useCallback(
     async (monthlyBudget: number) => {
       const next: BudgetSettings = { ...settings, monthlyBudget };
       await adapter.saveSettings(next);
+      await adapter.setMeta("settingsUpdatedAt", Date.now());
       setSettings(next);
+      bumpLocalMutation();
       showToast(
         `월 예산이 ${monthlyBudget.toLocaleString("ko-KR")}원으로 설정되었습니다.`
       );
     },
-    [adapter, settings, showToast]
+    [adapter, settings, bumpLocalMutation, showToast]
   );
 
-  // Category CRUD
   const addCategory = useCallback(
     async (input: {
       label: string;
@@ -186,7 +235,6 @@ export function useLedger() {
       keywords: string[];
     }) => {
       const created = createCustomCategory(input);
-      // Insert right before the system fallback of the same type for neat ordering
       const fallbackId = getDefaultCategory(input.type);
       const next = [...categories];
       const fallbackIdx = next.findIndex((c) => c.id === fallbackId);
@@ -196,11 +244,13 @@ export function useLedger() {
         next.push(created);
       }
       await adapter.saveCategories(next);
+      await adapter.setMeta("categoriesUpdatedAt", Date.now());
       setCategories(next);
+      bumpLocalMutation();
       showToast(`"${created.label}" 카테고리가 추가되었습니다.`);
       return created;
     },
-    [adapter, categories, showToast]
+    [adapter, categories, bumpLocalMutation, showToast]
   );
 
   const updateCategory = useCallback(
@@ -230,10 +280,12 @@ export function useLedger() {
           : cat
       );
       await adapter.saveCategories(next);
+      await adapter.setMeta("categoriesUpdatedAt", Date.now());
       setCategories(next);
+      bumpLocalMutation();
       showToast(`"${label}" 카테고리가 수정되었습니다.`);
     },
-    [adapter, categories, showToast]
+    [adapter, categories, bumpLocalMutation, showToast]
   );
 
   const deleteCategory = useCallback(
@@ -243,9 +295,9 @@ export function useLedger() {
 
       const fallbackId = getDefaultCategory(target.type);
       const affected = transactions.filter((tx) => tx.category === id);
+      const now = Date.now();
 
       if (affected.length > 0) {
-        const now = Date.now();
         const reassigned = affected.map((tx) => ({
           ...tx,
           category: fallbackId,
@@ -263,14 +315,16 @@ export function useLedger() {
 
       const next = categories.filter((c) => c.id !== id);
       await adapter.saveCategories(next);
+      await adapter.setMeta("categoriesUpdatedAt", now);
       setCategories(next);
+      bumpLocalMutation();
       showToast(
         affected.length > 0
           ? `"${target.label}" 삭제됨 (${affected.length}건은 기타로 이동)`
           : `"${target.label}" 카테고리가 삭제되었습니다.`
       );
     },
-    [adapter, categories, transactions, showToast]
+    [adapter, categories, transactions, bumpLocalMutation, showToast]
   );
 
   const resetCategories = useCallback(async () => {
@@ -279,9 +333,11 @@ export function useLedger() {
       keywords: [...c.keywords],
     }));
     await adapter.saveCategories(defaults);
+    await adapter.setMeta("categoriesUpdatedAt", Date.now());
     setCategories(defaults);
+    bumpLocalMutation();
     showToast("기본 카테고리로 복원되었습니다.");
-  }, [adapter, showToast]);
+  }, [adapter, bumpLocalMutation, showToast]);
 
   const exportBackup = useCallback(async (): Promise<LedgerBackup> => {
     return createBackupPayload(adapter);
@@ -293,29 +349,51 @@ export function useLedger() {
       if (!validated) {
         throw new Error("올바른 Sem JSON 백업 파일이 아닙니다.");
       }
+      const now = Date.now();
+      if (mode === "replace") {
+        const existing = await adapter.listTransactions();
+        const incomingIds = new Set(validated.transactions.map((t) => t.id));
+        const removedIds = existing
+          .filter((t) => !incomingIds.has(t.id))
+          .map((t) => t.id);
+        if (removedIds.length > 0) {
+          await recordDeletion(removedIds, now);
+        }
+      }
       await adapter.bulkImport(validated.transactions, mode);
       await adapter.saveSettings(validated.settings);
+      await adapter.setMeta("settingsUpdatedAt", now);
       if (validated.categories && validated.categories.length > 0) {
         await adapter.saveCategories(validated.categories);
+        await adapter.setMeta("categoriesUpdatedAt", now);
       }
       await adapter.setMeta("hasSampleData", false);
       await reload();
+      bumpLocalMutation();
       showToast(
         `${validated.transactions.length}건의 내역을 ${mode === "replace" ? "복원" : "병합"}했습니다.`
       );
       return validated.transactions.length;
     },
-    [adapter, reload, showToast]
+    [adapter, recordDeletion, reload, bumpLocalMutation, showToast]
   );
 
   const clearAllData = useCallback(async () => {
+    const existing = await adapter.listTransactions();
+    const nonSampleIds = existing
+      .filter((t) => !t.id.startsWith("sample-"))
+      .map((t) => t.id);
+    if (nonSampleIds.length > 0) {
+      await recordDeletion(nonSampleIds, Date.now());
+    }
     await adapter.clearAll();
     await adapter.setMeta("initialized", true);
     await adapter.setMeta("hasSampleData", false);
     setTransactions([]);
     setIsSampleMode(false);
+    bumpLocalMutation();
     showToast("모든 내역이 초기화되었습니다.");
-  }, [adapter, showToast]);
+  }, [adapter, recordDeletion, bumpLocalMutation, showToast]);
 
   const loadSampleData = useCallback(async () => {
     const samples = buildSampleTransactions();
@@ -327,6 +405,65 @@ export function useLedger() {
     setSelectedMonth(toMonthKey(new Date()));
     showToast("샘플 데이터가 로드되었습니다.");
   }, [adapter, showToast]);
+
+  // Sync integration helpers (do NOT bump localMutationTick on remote apply)
+  const buildLocalSnapshot = useCallback(async (): Promise<{
+    snapshot: SyncSnapshot;
+    hasSampleFlag: boolean;
+  }> => {
+    const [
+      txs,
+      loadedSettings,
+      loadedCategories,
+      deletedIds,
+      settingsUpdatedAt,
+      categoriesUpdatedAt,
+      hasSampleFlag,
+    ] = await Promise.all([
+      adapter.listTransactions(),
+      adapter.getSettings(),
+      adapter.getCategories(),
+      adapter.getMeta<DeletedRecord[]>("deletedIds"),
+      adapter.getMeta<number>("settingsUpdatedAt"),
+      adapter.getMeta<number>("categoriesUpdatedAt"),
+      adapter.getMeta<boolean>("hasSampleData"),
+    ]);
+
+    return {
+      snapshot: {
+        version: 2,
+        updatedAt: Date.now(),
+        settings: loadedSettings,
+        settingsUpdatedAt: settingsUpdatedAt ?? 0,
+        categories: loadedCategories,
+        categoriesUpdatedAt: categoriesUpdatedAt ?? 0,
+        transactions: txs,
+        deletedIds: deletedIds ?? [],
+      },
+      hasSampleFlag: hasSampleFlag ?? false,
+    };
+  }, [adapter]);
+
+  const applySyncedSnapshot = useCallback(
+    async (snapshot: SyncSnapshot) => {
+      await adapter.bulkImport(snapshot.transactions, "replace");
+      await adapter.saveSettings(snapshot.settings);
+      await adapter.saveCategories(snapshot.categories);
+      await Promise.all([
+        adapter.setMeta("deletedIds", snapshot.deletedIds),
+        adapter.setMeta("settingsUpdatedAt", snapshot.settingsUpdatedAt),
+        adapter.setMeta("categoriesUpdatedAt", snapshot.categoriesUpdatedAt),
+        adapter.setMeta("initialized", true),
+        adapter.setMeta(
+          "hasSampleData",
+          snapshot.transactions.length > 0 &&
+            snapshot.transactions.every((t) => t.id.startsWith("sample-"))
+        ),
+      ]);
+      await reload();
+    },
+    [adapter, reload]
+  );
 
   const summary = useMemo(
     () =>
@@ -356,7 +493,11 @@ export function useLedger() {
     loading,
     isSampleMode,
     toast,
+    showToast,
     dismissToast: () => setToast(null),
+    localMutationTick,
+    buildLocalSnapshot,
+    applySyncedSnapshot,
     addTransaction,
     updateTransaction,
     deleteTransaction,

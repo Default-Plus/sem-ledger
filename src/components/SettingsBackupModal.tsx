@@ -5,15 +5,18 @@ import {
   Check,
   CheckCircle2,
   Cloud,
+  CloudOff,
   Database,
   Download,
   FileSpreadsheet,
   Pencil,
   Plus,
+  RefreshCw,
   RotateCcw,
   Smartphone,
   Tags,
   Trash2,
+  Unlink,
   Upload,
   X,
 } from "lucide-react";
@@ -21,6 +24,7 @@ import type {
   BudgetSettings,
   CategoryId,
   CategoryMeta,
+  DriveSyncState,
   LedgerBackup,
   Transaction,
   TransactionType,
@@ -44,6 +48,10 @@ interface SettingsBackupModalProps {
   canInstallPwa: boolean;
   isPwaInstalled: boolean;
   onInstallPwa: () => void;
+  driveSync: DriveSyncState;
+  onConnectDrive: () => Promise<void>;
+  onSyncNow: () => Promise<void>;
+  onDisconnectDrive: () => Promise<void>;
   onUpdateBudget: (monthlyBudget: number) => Promise<void>;
   onAddCategory: (input: {
     label: string;
@@ -81,6 +89,19 @@ function downloadBlob(content: string, filename: string, mime: string) {
   URL.revokeObjectURL(url);
 }
 
+function formatSyncTime(ts: number | null): string {
+  if (!ts) return "아직 동기화 기록 없음";
+  const diffSec = Math.floor((Date.now() - ts) / 1000);
+  if (diffSec < 60) return "방금 전 동기화됨";
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}분 전 동기화됨`;
+  const d = new Date(ts);
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mi = String(d.getMinutes()).padStart(2, "0");
+  return `${mm}/${dd} ${hh}:${mi} 동기화됨`;
+}
+
 export function SettingsBackupModal({
   open,
   initialTab = "general",
@@ -92,6 +113,10 @@ export function SettingsBackupModal({
   canInstallPwa,
   isPwaInstalled,
   onInstallPwa,
+  driveSync,
+  onConnectDrive,
+  onSyncNow,
+  onDisconnectDrive,
   onUpdateBudget,
   onAddCategory,
   onUpdateCategory,
@@ -398,21 +423,127 @@ export function SettingsBackupModal({
                     </span>
                   </div>
 
-                  <div className="flex items-center justify-between rounded-lg border border-dashed border-slate-200 px-3 py-2 dark:border-slate-800">
-                    <div className="flex items-center gap-2.5 opacity-75">
-                      <Cloud className="h-4 w-4 text-slate-400" />
-                      <div>
-                        <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                          Google Drive API / Supabase Sync
-                        </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-500">
-                          어댑터 인터페이스 분리 완료 · 추후 클라우드 연동 확장 가능
-                        </p>
+                  {/* Google Drive Cloud Sync Panel */}
+                  <div
+                    className={`rounded-lg border p-3 ${
+                      driveSync.connected
+                        ? driveSync.status === "token-expired"
+                          ? "border-amber-500/35 bg-amber-500/8"
+                          : driveSync.status === "error"
+                            ? "border-rose-500/35 bg-rose-500/8"
+                            : "border-blue-500/35 bg-blue-500/8"
+                        : "border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-[#0C1019]"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2.5">
+                      <div className="flex min-w-0 items-start gap-2.5">
+                        {driveSync.status === "token-expired" ||
+                        driveSync.status === "error" ? (
+                          <CloudOff className="mt-0.5 h-4 w-4 shrink-0 text-amber-500 dark:text-amber-400" />
+                        ) : (
+                          <Cloud
+                            className={`mt-0.5 h-4 w-4 shrink-0 ${
+                              driveSync.connected
+                                ? "text-blue-600 dark:text-blue-400"
+                                : "text-slate-400"
+                            }`}
+                          />
+                        )}
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-slate-900 dark:text-white">
+                            Google Drive 동기화 (AppData)
+                          </p>
+                          {!driveSync.configured ? (
+                            <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                              <code className="rounded bg-slate-200/80 px-1 py-0.5 font-mono text-[10px] dark:bg-slate-800">
+                                NEXT_PUBLIC_GOOGLE_CLIENT_ID
+                              </code>{" "}
+                              환경변수를 설정하면 폰 ↔ PC 자동 병합 동기화가 활성화됩니다.
+                            </p>
+                          ) : driveSync.connected ? (
+                            <div className="mt-0.5 space-y-0.5">
+                              {driveSync.userEmail && (
+                                <p className="truncate text-[11px] font-medium text-slate-700 dark:text-slate-300">
+                                  {driveSync.userEmail}
+                                </p>
+                              )}
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                {driveSync.status === "syncing"
+                                  ? "Google Drive와 변경 사항 병합 중..."
+                                  : driveSync.status === "token-expired"
+                                    ? "인증 세션이 만료되었습니다. 재연결해 주세요."
+                                    : formatSyncTime(driveSync.lastSyncedAt)}
+                              </p>
+                            </div>
+                          ) : (
+                            <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                              내 드라이브 숨김 폴더(appDataFolder)에만 저장 · 변경 후 3초 자동 병합
+                            </p>
+                          )}
+                        </div>
                       </div>
+
+                      {driveSync.configured && !driveSync.connected && (
+                        <button
+                          type="button"
+                          onClick={() => void onConnectDrive()}
+                          disabled={driveSync.status === "connecting"}
+                          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-60"
+                        >
+                          {driveSync.status === "connecting" ? (
+                            <RefreshCw className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <Cloud className="h-3 w-3" />
+                          )}
+                          연결
+                        </button>
+                      )}
                     </div>
-                    <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-                      확장 슬롯
-                    </span>
+
+                    {driveSync.errorMessage && (
+                      <p className="mt-2 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                        {driveSync.errorMessage}
+                      </p>
+                    )}
+
+                    {driveSync.configured && driveSync.connected && (
+                      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-200/70 pt-2.5 dark:border-slate-700/60">
+                        {driveSync.status === "token-expired" ? (
+                          <button
+                            type="button"
+                            onClick={() => void onConnectDrive()}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700"
+                          >
+                            <RefreshCw className="h-3 w-3" />
+                            Google 재연결
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => void onSyncNow()}
+                            disabled={driveSync.status === "syncing"}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+                          >
+                            <RefreshCw
+                              className={`h-3 w-3 ${
+                                driveSync.status === "syncing"
+                                  ? "animate-spin"
+                                  : ""
+                              }`}
+                            />
+                            지금 동기화
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => void onDisconnectDrive()}
+                          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-200/70 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                        >
+                          <Unlink className="h-3 w-3" />
+                          연결 해제
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>

@@ -3,8 +3,8 @@
 **Live Demo:** https://sem-ledger.vercel.app/  
 **Repository:** https://github.com/Default-Plus/sem-ledger
 
-**Next.js (App Router) + TypeScript + Tailwind CSS + Dexie (IndexedDB)** 기반의 Local-First 모던 핀테크 개인 가계부입니다.  
-별도의 DB 서버나 `.env` 설정 없이 즉시 실행 및 Vercel 배포가 가능하며, `StorageAdapter` 인터페이스를 통해 추후 Google Drive API 또는 Supabase 동기화로 확장할 수 있습니다.
+**Next.js (App Router) + TypeScript + Tailwind CSS + Dexie (IndexedDB) + Google Drive API v3** 기반의 Local-First 모던 핀테크 개인 가계부 PWA입니다.  
+기본적으로는 로그인 없이 브라우저 IndexedDB에서 0ms로 동작하며, 원할 때 개인 Google Drive 숨김 폴더(`appDataFolder`)를 연결해 멀티 디바이스 간 충돌 없는 자동 병합 동기화를 사용할 수 있습니다.
 
 ## 주요 기능
 
@@ -15,14 +15,16 @@
   - `11/24 넷플릭스 13500` → 지출 · 13,500원 · 구독·툴 · 11/24
   - `#모임 선물 3.5만` → 해시태그로 카테고리 직접 지정
   - 단축키 `/`로 어디서나 즉시 입력창 포커스
-- **모던 핀테크 대시보드 (다크/라이트 모드):**
+- **커스텀 카테고리 CRUD + 파서 자동 연동:**
+  - 지출/수입별 카테고리 추가·수정·삭제(12색 팔레트) 및 자동 매칭 키워드 편집
+- **모던 핀테크 대시보드 & 토스형 소비 캘린더:**
   - 월 지출(전월 대비 증감률), 월 수입(수지율), 순현금흐름, 월 예산 및 하루 권장 가용액 KPI 카드
   - 클릭 필터링 가능한 일별 지출 막대 차트(평균선 포함) & 카테고리별 도넛 차트
-  - **토스형 월간 소비 캘린더:** 날짜별 수입(`+`)·지출(`-`) 한눈에 확인, 무지출 데이 집계, 날짜 선택 시 일별 내역 패널 및 해당 날짜 바로 기록
-  - 날짜별 그룹 거래 내역, 검색/유형 필터, 수정 모달, 삭제 실행 취소(Undo) 토스트
-- **Local-First & 백업:**
-  - 브라우저 IndexedDB(`sem-ledger-db`) 영구 저장, 오프라인 PWA 지원 (`public/manifest.json`, `public/sw.js`)
-  - JSON 전체 백업/복원(병합·덮어쓰기) 및 UTF-8 BOM CSV 엑셀 내보내기
+  - 날짜별 수입(`+`)·지출(`-`)과 무지출 데이를 한눈에 보는 소비 캘린더
+- **Local-First + Google Drive 동기화 (`src/lib/sync/`):**
+  - 브라우저 IndexedDB(`sem-ledger-db`) 영구 저장 + 네이티브 PWA 설치(192/512/maskable PNG 아이콘)
+  - Google Drive `appDataFolder` (`sem-ledger-sync.json`) 기반 항목별 LWW(Last-Write-Wins) 병합 + 삭제 Tombstone 동기화 + 3초 디바운스 자동 동기화
+  - JSON 백업/복원(병합·덮어쓰기) 및 UTF-8 BOM CSV 엑셀 내보내기
 
 ## 실행 방법
 
@@ -39,13 +41,15 @@ npm run lint
 npm run build
 ```
 
-## 스토리지 확장 구조 (`src/lib/storage/`)
+## Google Drive 동기화 설정 (선택)
 
-모든 데이터 접근은 `StorageAdapter` (`src/types/ledger.ts`)를 경유합니다.  
-현재는 브라우저 로컬 IndexedDB(`IndexedDBAdapter`)로 동작하며, 멀티 디바이스 동기화 확장 시 UI 코드를 수정하지 않고 어댑터만 교체할 수 있습니다.
+환경변수 없이도 로컬 가계부로 완전히 동작합니다. 멀티 디바이스 동기화를 활성화하려면 `.env.local`(또는 Vercel Environment Variables)에 아래 키를 추가하세요.
 
-## 개선 방향성 (Roadmap)
+```env
+NEXT_PUBLIC_GOOGLE_CLIENT_ID=your-google-oauth-web-client-id.apps.googleusercontent.com
+```
 
-1. **멀티 디바이스 클라우드 동기화 (`StorageAdapter` 확장):** Google Drive API(`appDataFolder`) 또는 Supabase 어댑터 연동으로 PC ↔ 모바일 실시간 동기화
-2. **고정비·정기 구독 자동 반영:** 통신비·정기권·구독료 등 매월 반복 지출의 자동 기입 및 예산 가용액 사전 반영
-3. **모바일 원탭 입력 자동화:** 안드로이드 루틴/단축어와 URL 쿼리 파라미터 연동을 통한 결제 직후 빠른 기록 흐름 고도화
+Google Cloud Console 체크리스트:
+1. **Google Drive API** 사용 설정
+2. **OAuth 동의 화면** 범위(Scope)에 `https://www.googleapis.com/auth/drive.appdata` 포함 (테스트 모드일 경우 본인 Google 계정 테스트 사용자 등록)
+3. **OAuth 2.0 클라이언트 ID (웹 애플리케이션)**의 **승인된 자바스크립트 원본**에 `http://localhost:3000` 및 `https://sem-ledger.vercel.app` 추가

@@ -3,14 +3,18 @@
 import {
   ChevronLeft,
   ChevronRight,
+  Cloud,
+  CloudOff,
   Database,
   Download,
   Moon,
+  RefreshCw,
   Settings2,
   Sun,
 } from "lucide-react";
 import { formatMonthLabel, shiftMonthKey, toMonthKey } from "@/lib/format";
 import type { ThemeMode } from "@/hooks/useTheme";
+import type { DriveSyncState } from "@/types/ledger";
 
 interface HeaderProps {
   selectedMonth: string;
@@ -22,6 +26,9 @@ interface HeaderProps {
   providerLabel: string;
   canInstallPwa: boolean;
   onInstallPwa: () => void;
+  driveSync: DriveSyncState;
+  onSyncNow: () => void;
+  onReconnectDrive: () => void;
 }
 
 export function Header({
@@ -34,6 +41,9 @@ export function Header({
   providerLabel,
   canInstallPwa,
   onInstallPwa,
+  driveSync,
+  onSyncNow,
+  onReconnectDrive,
 }: HeaderProps) {
   const currentMonth = toMonthKey(new Date());
   const isCurrentMonth = selectedMonth === currentMonth;
@@ -83,10 +93,52 @@ export function Header({
               <span className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
                 Sem
               </span>
-              <span className="hidden items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 sm:inline-flex">
-                <Database className="h-2.5 w-2.5" />
-                {providerLabel}
-              </span>
+              {driveSync.status === "syncing" ||
+              driveSync.status === "connecting" ? (
+                <span className="hidden items-center gap-1 rounded-full border border-blue-500/25 bg-blue-500/10 px-2 py-0.5 text-[11px] font-medium text-blue-700 dark:text-blue-400 sm:inline-flex">
+                  <RefreshCw className="h-2.5 w-2.5 animate-spin" />
+                  동기화 중
+                </span>
+              ) : driveSync.status === "synced" ? (
+                <button
+                  type="button"
+                  onClick={onSyncNow}
+                  className="hidden items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 transition-colors hover:bg-emerald-500/20 dark:text-emerald-400 sm:inline-flex"
+                  title="클릭하여 지금 동기화"
+                >
+                  <Cloud className="h-2.5 w-2.5" />
+                  Drive 동기화됨
+                </button>
+              ) : driveSync.status === "token-expired" ? (
+                <button
+                  type="button"
+                  onClick={onReconnectDrive}
+                  className="hidden items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/12 px-2 py-0.5 text-[11px] font-medium text-amber-700 transition-colors hover:bg-amber-500/20 dark:text-amber-400 sm:inline-flex"
+                  title="클릭하여 Google Drive 재연결"
+                >
+                  <CloudOff className="h-2.5 w-2.5" />
+                  Drive 재연결
+                </button>
+              ) : driveSync.status === "error" ? (
+                <button
+                  type="button"
+                  onClick={onOpenSettings}
+                  className="hidden items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/12 px-2 py-0.5 text-[11px] font-medium text-rose-700 transition-colors hover:bg-rose-500/20 dark:text-rose-400 sm:inline-flex"
+                >
+                  <CloudOff className="h-2.5 w-2.5" />
+                  동기화 확인
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onOpenSettings}
+                  className="hidden items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 transition-colors hover:bg-emerald-500/20 dark:text-emerald-400 sm:inline-flex"
+                  title="설정에서 Google Drive 동기화 연결 가능"
+                >
+                  <Database className="h-2.5 w-2.5" />
+                  {providerLabel}
+                </button>
+              )}
             </div>
             <span className="hidden text-[11px] text-slate-500 dark:text-slate-400 sm:block">
               3초 퀵 입력 · 오프라인 로컬 가계부

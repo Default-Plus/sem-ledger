@@ -52,6 +52,39 @@ export interface ParsedEntry {
 
 export type StorageProviderId = "indexeddb" | "google-drive" | "supabase";
 
+export interface DeletedRecord {
+  id: string;
+  deletedAt: number;
+}
+
+export interface SyncSnapshot {
+  version: 2;
+  updatedAt: number;
+  settings: BudgetSettings;
+  settingsUpdatedAt: number;
+  categories: CategoryMeta[];
+  categoriesUpdatedAt: number;
+  transactions: Transaction[];
+  deletedIds: DeletedRecord[];
+}
+
+export type DriveSyncStatus =
+  | "disconnected"
+  | "connecting"
+  | "syncing"
+  | "synced"
+  | "token-expired"
+  | "error";
+
+export interface DriveSyncState {
+  configured: boolean;
+  connected: boolean;
+  status: DriveSyncStatus;
+  userEmail: string | null;
+  lastSyncedAt: number | null;
+  errorMessage: string | null;
+}
+
 export interface StorageAdapter {
   readonly id: StorageProviderId;
   readonly label: string;
