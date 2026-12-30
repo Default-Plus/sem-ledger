@@ -29,12 +29,26 @@ export interface BudgetSettings {
   currency: "KRW";
 }
 
+export interface RecurringRule {
+  id: string;
+  type: TransactionType;
+  amount: number;
+  category: CategoryId;
+  memo: string;
+  dayOfMonth: number; // 1..31 (clamped to month end)
+  active: boolean;
+  lastAppliedMonth?: string; // YYYY-MM
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface LedgerBackup {
   version: 1;
   exportedAt: string;
   provider: StorageProviderId;
   settings: BudgetSettings;
   categories?: CategoryMeta[];
+  recurringRules?: RecurringRule[];
   transactions: Transaction[];
 }
 
@@ -64,6 +78,8 @@ export interface SyncSnapshot {
   settingsUpdatedAt: number;
   categories: CategoryMeta[];
   categoriesUpdatedAt: number;
+  recurringRules?: RecurringRule[];
+  recurringUpdatedAt?: number;
   transactions: Transaction[];
   deletedIds: DeletedRecord[];
 }
@@ -101,6 +117,8 @@ export interface StorageAdapter {
   saveSettings(settings: BudgetSettings): Promise<void>;
   getCategories(): Promise<CategoryMeta[]>;
   saveCategories(categories: CategoryMeta[]): Promise<void>;
+  getRecurringRules(): Promise<RecurringRule[]>;
+  saveRecurringRules(rules: RecurringRule[]): Promise<void>;
   getMeta<T>(key: string): Promise<T | null>;
   setMeta<T>(key: string, value: T): Promise<void>;
 }

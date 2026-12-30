@@ -1,0 +1,22 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": ".test-dist",
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "jsx": "react-jsx",
+    "incremental": false
+  },
+  "include": [
+    "src/types/ledger.ts",
+    "src/lib/categories.ts",
+    "src/lib/format.ts",
+    "src/lib/parser.ts",
+    "src/lib/analytics.ts",
+    "src/lib/recurring.ts",
+    "src/lib/report.ts",
+    "src/lib/sync/merge.ts",
+    "tests/**/*.test.ts"
+  ]
+}

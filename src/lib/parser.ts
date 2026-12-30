@@ -18,6 +18,35 @@ interface AmountMatch {
   index: number;
 }
 
+function buildSafeDate(year: number, month: number, day: number): Date | null {
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const dt = new Date(year, month - 1, day);
+  // Prevent silent JS Date overflow (e.g. Feb 30 -> Mar 2)
+  if (
+    dt.getFullYear() !== year ||
+    dt.getMonth() !== month - 1 ||
+    dt.getDate() !== day
+  ) {
+    return null;
+  }
+  return dt;
+}
+
+function resolveYearForMonthDay(month: number, day: number, now: Date): Date | null {
+  const currentYear = now.getFullYear();
+  const candidate = buildSafeDate(currentYear, month, day);
+  if (!candidate) return null;
+
+  // If the parsed date is > 180 days in the future (e.g. typing "12/28" on Jan 2),
+  // assume the user meant the previous calendar year.
+  const diffDays =
+    (candidate.getTime() - now.getTime()) / (24 * 60 * 60 * 1000);
+  if (diffDays > 180) {
+    return buildSafeDate(currentYear - 1, month, day) ?? candidate;
+  }
+  return candidate;
+}
+
 function parseKoreanDate(
   input: string,
   now: Date
@@ -48,22 +77,22 @@ function parseKoreanDate(
   if (korMonthDay) {
     const m = Number(korMonthDay[1]);
     const d = Number(korMonthDay[2]);
-    if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
-      const dt = new Date(now.getFullYear(), m - 1, d);
+    const dt = resolveYearForMonthDay(m, d, now);
+    if (dt) {
       cleaned = cleaned.replace(korMonthDay[0], " ");
       return { date: toDateString(dt), cleaned };
     }
   }
 
-  // Explicit MM/DD or MM.DD (not followed by 만/천/원)
+  // Explicit MM/DD
   const slashMonthDay = cleaned.match(
     /(?:^|\s)(\d{1,2})\/(\d{1,2})(?=\s|$)/
   );
   if (slashMonthDay) {
     const m = Number(slashMonthDay[1]);
     const d = Number(slashMonthDay[2]);
-    if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
-      const dt = new Date(now.getFullYear(), m - 1, d);
+    const dt = resolveYearForMonthDay(m, d, now);
+    if (dt) {
       cleaned = cleaned.replace(slashMonthDay[0], " ");
       return { date: toDateString(dt), cleaned };
     }
@@ -73,8 +102,8 @@ function parseKoreanDate(
   const onlyDay = cleaned.match(/(?:^|\s)(\d{1,2})일(?=\s|$)/);
   if (onlyDay) {
     const d = Number(onlyDay[1]);
-    if (d >= 1 && d <= 31) {
-      const dt = new Date(now.getFullYear(), now.getMonth(), d);
+    const dt = buildSafeDate(now.getFullYear(), now.getMonth() + 1, d);
+    if (dt) {
       cleaned = cleaned.replace(onlyDay[0], " ");
       return { date: toDateString(dt), cleaned };
     }

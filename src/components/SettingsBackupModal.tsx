@@ -10,8 +10,10 @@ import {
   Download,
   FileSpreadsheet,
   Pencil,
+  Play,
   Plus,
   RefreshCw,
+  Repeat,
   RotateCcw,
   Smartphone,
   Tags,
@@ -26,16 +28,19 @@ import type {
   CategoryMeta,
   DriveSyncState,
   LedgerBackup,
+  RecurringRule,
   Transaction,
   TransactionType,
 } from "@/types/ledger";
 import {
   CATEGORY_COLOR_PALETTE,
   getCategoriesByType,
+  getDefaultCategory,
+  resolveCategory,
 } from "@/lib/categories";
-import { toDateString, transactionsToCSV } from "@/lib/format";
+import { formatKRW, toDateString, transactionsToCSV } from "@/lib/format";
 
-export type SettingsTab = "general" | "categories";
+export type SettingsTab = "general" | "recurring" | "categories";
 
 interface SettingsBackupModalProps {
   open: boolean;
@@ -43,6 +48,7 @@ interface SettingsBackupModalProps {
   onClose: () => void;
   settings: BudgetSettings;
   categories: CategoryMeta[];
+  recurringRules: RecurringRule[];
   totalCount: number;
   transactions: Transaction[];
   canInstallPwa: boolean;
@@ -71,6 +77,17 @@ interface SettingsBackupModalProps {
   ) => Promise<void>;
   onDeleteCategory: (id: CategoryId) => Promise<void>;
   onResetCategories: () => Promise<void>;
+  onAddRecurringRule: (input: {
+    type: TransactionType;
+    amount: number;
+    category: CategoryId;
+    memo: string;
+    dayOfMonth: number;
+    applyImmediately?: boolean;
+  }) => Promise<void>;
+  onToggleRecurringRule: (id: string) => Promise<void>;
+  onDeleteRecurringRule: (id: string) => Promise<void>;
+  onApplyRecurringRuleNow: (id: string) => Promise<void>;
   onExportBackup: () => Promise<LedgerBackup>;
   onImportBackup: (raw: unknown, mode: "merge" | "replace") => Promise<number>;
   onClearAll: () => Promise<void>;
@@ -108,6 +125,7 @@ export function SettingsBackupModal({
   onClose,
   settings,
   categories,
+  recurringRules,
   totalCount,
   transactions,
   canInstallPwa,
@@ -122,6 +140,10 @@ export function SettingsBackupModal({
   onUpdateCategory,
   onDeleteCategory,
   onResetCategories,
+  onAddRecurringRule,
+  onToggleRecurringRule,
+  onDeleteRecurringRule,
+  onApplyRecurringRuleNow,
   onExportBackup,
   onImportBackup,
   onClearAll,
@@ -148,6 +170,15 @@ export function SettingsBackupModal({
   const [confirmDeleteCatId, setConfirmDeleteCatId] =
     useState<CategoryId | null>(null);
 
+  // Recurring rules form state
+  const [showAddRuleForm, setShowAddRuleForm] = useState(false);
+  const [ruleType, setRuleType] = useState<TransactionType>("expense");
+  const [ruleMemo, setRuleMemo] = useState("");
+  const [ruleAmount, setRuleAmount] = useState("");
+  const [ruleDay, setRuleDay] = useState("1");
+  const [ruleCategory, setRuleCategory] = useState<CategoryId>("subscription");
+  const [ruleApplyNow, setRuleApplyNow] = useState(false);
+
   useEffect(() => {
     if (open) {
       setActiveTab(initialTab);
@@ -157,8 +188,25 @@ export function SettingsBackupModal({
       setEditingCatId(null);
       setConfirmDeleteCatId(null);
       setShowAddForm(false);
+      setShowAddRuleForm(false);
     }
   }, [open, initialTab, settings.monthlyBudget]);
+
+  const recurringTotals = useMemo(() => {
+    let expense = 0;
+    let income = 0;
+    for (const r of recurringRules) {
+      if (!r.active) continue;
+      if (r.type === "expense") expense += r.amount;
+      else income += r.amount;
+    }
+    return { expense, income };
+  }, [recurringRules]);
+
+  const ruleCategories = useMemo(
+    () => getCategoriesByType(categories, ruleType),
+    [categories, ruleType]
+  );
 
   const txCountByCategory = useMemo(() => {
     const map = new Map<string, number>();
@@ -265,6 +313,27 @@ export function SettingsBackupModal({
     setEditingCatId(null);
   };
 
+  const handleCreateRule = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const numericAmount = Math.round(Number(ruleAmount.replace(/,/g, "")));
+    const numericDay = Math.max(1, Math.min(31, Number(ruleDay) || 1));
+    if (!ruleMemo.trim() || !Number.isFinite(numericAmount) || numericAmount <= 0) {
+      return;
+    }
+    await onAddRecurringRule({
+      type: ruleType,
+      amount: numericAmount,
+      category: ruleCategory,
+      memo: ruleMemo.trim(),
+      dayOfMonth: numericDay,
+      applyImmediately: ruleApplyNow,
+    });
+    setRuleMemo("");
+    setRuleAmount("");
+    setRuleApplyNow(false);
+    setShowAddRuleForm(false);
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
@@ -299,7 +368,7 @@ export function SettingsBackupModal({
 
         {/* Top Tabs */}
         <div className="px-5 pt-3.5">
-          <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-900">
+          <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-900">
             <button
               type="button"
               onClick={() => setActiveTab("general")}
@@ -314,6 +383,18 @@ export function SettingsBackupModal({
             </button>
             <button
               type="button"
+              onClick={() => setActiveTab("recurring")}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-all ${
+                activeTab === "recurring"
+                  ? "bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white"
+                  : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+              }`}
+            >
+              <Repeat className="h-3.5 w-3.5" />
+              고정비 ({recurringRules.length})
+            </button>
+            <button
+              type="button"
               onClick={() => setActiveTab("categories")}
               className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-all ${
                 activeTab === "categories"
@@ -322,7 +403,7 @@ export function SettingsBackupModal({
               }`}
             >
               <Tags className="h-3.5 w-3.5" />
-              카테고리 관리 ({categories.length})
+              카테고리 ({categories.length})
             </button>
           </div>
         </div>
@@ -670,6 +751,257 @@ export function SettingsBackupModal({
                   </button>
                 )}
               </div>
+            </div>
+          ) : activeTab === "recurring" ? (
+            /* RECURRING RULES TAB */
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-[#0C1019]">
+                <div className="space-y-0.5 text-xs">
+                  <p className="font-bold text-slate-900 dark:text-white">
+                    월 고정비 · 구독 자동 반복
+                  </p>
+                  <p className="font-mono-num text-[11px] text-slate-500 dark:text-slate-400">
+                    고정 지출 {formatKRW(recurringTotals.expense)}
+                    {recurringTotals.income > 0
+                      ? ` · 고정 수입 +${formatKRW(recurringTotals.income)}`
+                      : ""}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAddRuleForm((prev) => !prev)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  고정 항목 추가
+                </button>
+              </div>
+
+              {showAddRuleForm && (
+                <form
+                  onSubmit={handleCreateRule}
+                  className="space-y-3 rounded-xl border border-blue-500/35 bg-blue-500/6 p-3.5 dark:bg-blue-500/10"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="inline-flex rounded-lg bg-white/90 p-0.5 text-xs dark:bg-slate-900">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRuleType("expense");
+                          const first = getCategoriesByType(
+                            categories,
+                            "expense"
+                          )[0];
+                          setRuleCategory(
+                            first?.id ?? getDefaultCategory("expense")
+                          );
+                        }}
+                        className={`rounded-md px-2.5 py-1 font-semibold ${
+                          ruleType === "expense"
+                            ? "bg-rose-500/15 text-rose-600 dark:text-rose-400"
+                            : "text-slate-500"
+                        }`}
+                      >
+                        고정 지출
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRuleType("income");
+                          const first = getCategoriesByType(
+                            categories,
+                            "income"
+                          )[0];
+                          setRuleCategory(
+                            first?.id ?? getDefaultCategory("income")
+                          );
+                        }}
+                        className={`rounded-md px-2.5 py-1 font-semibold ${
+                          ruleType === "income"
+                            ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                            : "text-slate-500"
+                        }`}
+                      >
+                        고정 수입
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowAddRuleForm(false)}
+                      className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <input
+                      type="text"
+                      required
+                      value={ruleMemo}
+                      onChange={(e) => setRuleMemo(e.target.value)}
+                      placeholder="항목명 (예: 유튜브 프리미엄, 기후동행카드)"
+                      className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-[#0B0F18] dark:text-white"
+                      autoFocus
+                    />
+                    <div className="flex gap-2">
+                      <input
+                        type="number"
+                        required
+                        min={1}
+                        value={ruleAmount}
+                        onChange={(e) => setRuleAmount(e.target.value)}
+                        placeholder="금액 (원)"
+                        className="font-mono-num h-9 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-[#0B0F18] dark:text-white"
+                      />
+                      <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-[#0B0F18]">
+                        <span className="text-[11px] text-slate-400">매월</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={31}
+                          value={ruleDay}
+                          onChange={(e) => setRuleDay(e.target.value)}
+                          className="font-mono-num w-9 bg-transparent text-center font-bold text-slate-900 focus:outline-none dark:text-white"
+                        />
+                        <span className="text-[11px] text-slate-400">일</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {ruleCategories.map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setRuleCategory(cat.id)}
+                        className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold ${
+                          ruleCategory === cat.id
+                            ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
+                            : "bg-white text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                        }`}
+                      >
+                        <span
+                          className="h-1.5 w-1.5 rounded-full"
+                          style={{ backgroundColor: cat.color }}
+                        />
+                        {cat.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center justify-between pt-1">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+                      <input
+                        type="checkbox"
+                        checked={ruleApplyNow}
+                        onChange={(e) => setRuleApplyNow(e.target.checked)}
+                        className="rounded border-slate-300 text-blue-600"
+                      />
+                      이번 달 내역에 즉시 반영
+                    </label>
+                    <button
+                      type="submit"
+                      className="rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+                    >
+                      등록
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {recurringRules.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-slate-200 px-4 py-10 text-center dark:border-slate-800">
+                  <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    등록된 고정비·구독이 없습니다
+                  </p>
+                  <p className="mt-1 text-[11px] text-slate-400">
+                    통신비·정기권·구독료를 등록하면 매월 지정일에 자동 기록되고 남은 예정 고정비가 하루 권장 예산에 반영됩니다.
+                  </p>
+                </div>
+              ) : (
+                <ul className="space-y-2">
+                  {recurringRules.map((rule) => {
+                    const cat = resolveCategory(
+                      categories,
+                      rule.category,
+                      rule.type
+                    );
+                    return (
+                      <li
+                        key={rule.id}
+                        className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 transition-opacity ${
+                          rule.active
+                            ? "border-slate-200/80 bg-slate-50/60 dark:border-slate-800 dark:bg-[#0C1019]"
+                            : "border-slate-200/50 bg-slate-50/30 opacity-55 dark:border-slate-800/50 dark:bg-[#0C1019]/50"
+                        }`}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className="h-2 w-2 shrink-0 rounded-full"
+                              style={{ backgroundColor: cat.color }}
+                            />
+                            <span className="truncate text-xs font-bold text-slate-900 dark:text-slate-100">
+                              {rule.memo}
+                            </span>
+                            <span className="font-mono-num rounded bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                              매월 {rule.dayOfMonth}일
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-[11px] text-slate-400">
+                            {cat.label}
+                            {rule.lastAppliedMonth
+                              ? ` · 최근 반영 ${rule.lastAppliedMonth}`
+                              : " · 대기 중"}
+                          </p>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span
+                            className={`font-mono-num text-xs font-bold ${
+                              rule.type === "income"
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : "text-slate-900 dark:text-white"
+                            }`}
+                          >
+                            {rule.type === "income" ? "+" : "-"}
+                            {formatKRW(rule.amount)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => void onApplyRecurringRuleNow(rule.id)}
+                            className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-blue-500/15 hover:text-blue-600 dark:hover:text-blue-400"
+                            title="선택한 월에 지금 반영"
+                            aria-label={`${rule.memo} 지금 반영`}
+                          >
+                            <Play className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void onToggleRecurringRule(rule.id)}
+                            className={`rounded-md px-2 py-1 text-[10px] font-bold ${
+                              rule.active
+                                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                                : "bg-slate-200 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+                            }`}
+                          >
+                            {rule.active ? "활성" : "중지"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void onDeleteRecurringRule(rule.id)}
+                            className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-400"
+                            aria-label={`${rule.memo} 삭제`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </div>
           ) : (
             /* CATEGORY MANAGER TAB */

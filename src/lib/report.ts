@@ -365,6 +365,14 @@ function truncateCanvasText(
 export async function renderReportSummaryCardPng(
   report: MonthlyReportData
 ): Promise<Blob> {
+  if (typeof document !== "undefined" && "fonts" in document) {
+    try {
+      await document.fonts.ready;
+    } catch {
+      // Proceed with fallback font stack
+    }
+  }
+
   const W = 1080;
   const H = 1350;
   const canvas = document.createElement("canvas");

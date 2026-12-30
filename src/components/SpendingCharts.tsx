@@ -286,7 +286,7 @@ export function SpendingCharts({
 
             {/* Category Legend */}
             <div className="w-full flex-1 space-y-1.5 overflow-y-auto max-h-44 pr-1">
-              {summary.categoryBreakdown.slice(0, 6).map((item) => {
+              {summary.categoryBreakdown.map((item) => {
                 const isSelected = selectedCategory === item.category;
                 return (
                   <button

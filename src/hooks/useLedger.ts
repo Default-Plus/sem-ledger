@@ -7,6 +7,7 @@ import type {
   CategoryMeta,
   DeletedRecord,
   LedgerBackup,
+  RecurringRule,
   SyncSnapshot,
   Transaction,
   TransactionType,
@@ -24,6 +25,13 @@ import {
   deriveShortLabel,
   getDefaultCategory,
 } from "@/lib/categories";
+import {
+  buildRecurringTxId,
+  collectDueRecurringTransactions,
+  computeUpcomingFixedExpense,
+  createRecurringRule,
+  resolveScheduledDate,
+} from "@/lib/recurring";
 import { computeMonthlySummary } from "@/lib/analytics";
 import { toMonthKey } from "@/lib/format";
 
@@ -39,6 +47,7 @@ export function useLedger() {
   const [categories, setCategories] = useState<CategoryMeta[]>(
     () => DEFAULT_CATEGORIES
   );
+  const [recurringRules, setRecurringRules] = useState<RecurringRule[]>([]);
   const [settings, setSettings] = useState<BudgetSettings>(
     DEFAULT_BUDGET_SETTINGS
   );
@@ -68,32 +77,70 @@ export function useLedger() {
   }, [toast]);
 
   const reload = useCallback(async () => {
-    const [txs, loadedSettings, loadedCategories, seededFlag] =
-      await Promise.all([
-        adapter.listTransactions(),
-        adapter.getSettings(),
-        adapter.getCategories(),
-        adapter.getMeta<boolean>("initialized"),
-      ]);
+    const [
+      txs,
+      loadedSettings,
+      loadedCategories,
+      loadedRules,
+      deletedIds,
+      seededFlag,
+    ] = await Promise.all([
+      adapter.listTransactions(),
+      adapter.getSettings(),
+      adapter.getCategories(),
+      adapter.getRecurringRules(),
+      adapter.getMeta<DeletedRecord[]>("deletedIds"),
+      adapter.getMeta<boolean>("initialized"),
+    ]);
 
-    if (!seededFlag && txs.length === 0) {
+    let activeTxs = txs;
+    let activeRules = loadedRules;
+
+    if (!seededFlag && activeTxs.length === 0) {
       const samples = buildSampleTransactions();
       await adapter.bulkImport(samples, "replace");
       await adapter.setMeta("initialized", true);
       await adapter.setMeta("hasSampleData", true);
-      setTransactions(samples);
+      activeTxs = samples;
       setIsSampleMode(true);
     } else {
       const hasSample =
         (await adapter.getMeta<boolean>("hasSampleData")) ?? false;
-      setTransactions(txs);
-      setIsSampleMode(hasSample && txs.some((t) => t.id.startsWith("sample-")));
+      setIsSampleMode(
+        hasSample && activeTxs.some((t) => t.id.startsWith("sample-"))
+      );
     }
 
+    // Auto-materialize due recurring rules for the current month
+    if (activeRules.length > 0) {
+      const { newTransactions, updatedRules } = collectDueRecurringTransactions(
+        activeRules,
+        activeTxs,
+        deletedIds ?? []
+      );
+      if (newTransactions.length > 0) {
+        await adapter.bulkImport(newTransactions, "merge");
+        await adapter.saveRecurringRules(updatedRules);
+        await adapter.setMeta("recurringUpdatedAt", Date.now());
+        activeTxs = [...newTransactions, ...activeTxs].sort(
+          (a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt
+        );
+        activeRules = updatedRules;
+        showToast(
+          `고정비·구독 ${newTransactions.length}건이 자동 반영되었습니다.`
+        );
+      } else if (updatedRules !== activeRules) {
+        await adapter.saveRecurringRules(updatedRules);
+        activeRules = updatedRules;
+      }
+    }
+
+    setTransactions(activeTxs);
     setSettings(loadedSettings);
     setCategories(loadedCategories);
+    setRecurringRules(activeRules);
     setLoading(false);
-  }, [adapter]);
+  }, [adapter, showToast]);
 
   useEffect(() => {
     void reload();
@@ -339,6 +386,135 @@ export function useLedger() {
     showToast("기본 카테고리로 복원되었습니다.");
   }, [adapter, bumpLocalMutation, showToast]);
 
+  // Recurring Rules CRUD
+  const addRecurringRule = useCallback(
+    async (input: {
+      type: TransactionType;
+      amount: number;
+      category: CategoryId;
+      memo: string;
+      dayOfMonth: number;
+      applyImmediately?: boolean;
+    }) => {
+      const created = createRecurringRule(input);
+      let nextRules = [...recurringRules, created].sort(
+        (a, b) => a.dayOfMonth - b.dayOfMonth
+      );
+      const now = Date.now();
+
+      if (input.applyImmediately) {
+        const monthKey = toMonthKey(new Date());
+        const txId = buildRecurringTxId(created.id, monthKey);
+        const tx: Transaction = {
+          id: txId,
+          type: created.type,
+          amount: created.amount,
+          category: created.category,
+          memo: created.memo,
+          date: resolveScheduledDate(monthKey, created.dayOfMonth),
+          createdAt: now,
+          updatedAt: now,
+        };
+        await adapter.upsertTransaction(tx);
+        setTransactions((prev) =>
+          [tx, ...prev.filter((t) => t.id !== txId)].sort(
+            (a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt
+          )
+        );
+        nextRules = nextRules.map((r) =>
+          r.id === created.id
+            ? { ...r, lastAppliedMonth: monthKey, updatedAt: now }
+            : r
+        );
+      }
+
+      await adapter.saveRecurringRules(nextRules);
+      await adapter.setMeta("recurringUpdatedAt", now);
+      setRecurringRules(nextRules);
+      bumpLocalMutation();
+      showToast(
+        input.applyImmediately
+          ? `"${created.memo}" 고정 항목 등록 및 이번 달 반영 완료`
+          : `"${created.memo}" 고정 항목이 등록되었습니다 (매월 ${created.dayOfMonth}일).`
+      );
+    },
+    [adapter, recurringRules, bumpLocalMutation, showToast]
+  );
+
+  const toggleRecurringRule = useCallback(
+    async (id: string) => {
+      const now = Date.now();
+      const nextRules = recurringRules.map((r) =>
+        r.id === id ? { ...r, active: !r.active, updatedAt: now } : r
+      );
+      await adapter.saveRecurringRules(nextRules);
+      await adapter.setMeta("recurringUpdatedAt", now);
+      setRecurringRules(nextRules);
+      bumpLocalMutation();
+    },
+    [adapter, recurringRules, bumpLocalMutation]
+  );
+
+  const deleteRecurringRule = useCallback(
+    async (id: string) => {
+      const target = recurringRules.find((r) => r.id === id);
+      const nextRules = recurringRules.filter((r) => r.id !== id);
+      await adapter.saveRecurringRules(nextRules);
+      await adapter.setMeta("recurringUpdatedAt", Date.now());
+      setRecurringRules(nextRules);
+      bumpLocalMutation();
+      if (target) {
+        showToast(`"${target.memo}" 고정 항목이 삭제되었습니다.`);
+      }
+    },
+    [adapter, recurringRules, bumpLocalMutation, showToast]
+  );
+
+  const applyRecurringRuleNow = useCallback(
+    async (id: string) => {
+      const rule = recurringRules.find((r) => r.id === id);
+      if (!rule) return;
+      const monthKey = selectedMonth;
+      const txId = buildRecurringTxId(rule.id, monthKey);
+      const now = Date.now();
+
+      const tx: Transaction = {
+        id: txId,
+        type: rule.type,
+        amount: rule.amount,
+        category: rule.category,
+        memo: rule.memo,
+        date: resolveScheduledDate(monthKey, rule.dayOfMonth),
+        createdAt: now,
+        updatedAt: now,
+      };
+      await adapter.upsertTransaction(tx);
+      await removeDeletionTombstone(txId);
+      setTransactions((prev) =>
+        [tx, ...prev.filter((t) => t.id !== txId)].sort(
+          (a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt
+        )
+      );
+
+      const nextRules = recurringRules.map((r) =>
+        r.id === id ? { ...r, lastAppliedMonth: monthKey, updatedAt: now } : r
+      );
+      await adapter.saveRecurringRules(nextRules);
+      await adapter.setMeta("recurringUpdatedAt", now);
+      setRecurringRules(nextRules);
+      bumpLocalMutation();
+      showToast(`"${rule.memo}" 내역이 ${monthKey}에 반영되었습니다.`);
+    },
+    [
+      adapter,
+      recurringRules,
+      selectedMonth,
+      removeDeletionTombstone,
+      bumpLocalMutation,
+      showToast,
+    ]
+  );
+
   const exportBackup = useCallback(async (): Promise<LedgerBackup> => {
     return createBackupPayload(adapter);
   }, [adapter]);
@@ -366,6 +542,10 @@ export function useLedger() {
       if (validated.categories && validated.categories.length > 0) {
         await adapter.saveCategories(validated.categories);
         await adapter.setMeta("categoriesUpdatedAt", now);
+      }
+      if (validated.recurringRules) {
+        await adapter.saveRecurringRules(validated.recurringRules);
+        await adapter.setMeta("recurringUpdatedAt", now);
       }
       await adapter.setMeta("hasSampleData", false);
       await reload();
@@ -415,17 +595,21 @@ export function useLedger() {
       txs,
       loadedSettings,
       loadedCategories,
+      loadedRules,
       deletedIds,
       settingsUpdatedAt,
       categoriesUpdatedAt,
+      recurringUpdatedAt,
       hasSampleFlag,
     ] = await Promise.all([
       adapter.listTransactions(),
       adapter.getSettings(),
       adapter.getCategories(),
+      adapter.getRecurringRules(),
       adapter.getMeta<DeletedRecord[]>("deletedIds"),
       adapter.getMeta<number>("settingsUpdatedAt"),
       adapter.getMeta<number>("categoriesUpdatedAt"),
+      adapter.getMeta<number>("recurringUpdatedAt"),
       adapter.getMeta<boolean>("hasSampleData"),
     ]);
 
@@ -437,6 +621,8 @@ export function useLedger() {
         settingsUpdatedAt: settingsUpdatedAt ?? 0,
         categories: loadedCategories,
         categoriesUpdatedAt: categoriesUpdatedAt ?? 0,
+        recurringRules: loadedRules,
+        recurringUpdatedAt: recurringUpdatedAt ?? 0,
         transactions: txs,
         deletedIds: deletedIds ?? [],
       },
@@ -449,10 +635,14 @@ export function useLedger() {
       await adapter.bulkImport(snapshot.transactions, "replace");
       await adapter.saveSettings(snapshot.settings);
       await adapter.saveCategories(snapshot.categories);
+      if (snapshot.recurringRules) {
+        await adapter.saveRecurringRules(snapshot.recurringRules);
+      }
       await Promise.all([
         adapter.setMeta("deletedIds", snapshot.deletedIds),
         adapter.setMeta("settingsUpdatedAt", snapshot.settingsUpdatedAt),
         adapter.setMeta("categoriesUpdatedAt", snapshot.categoriesUpdatedAt),
+        adapter.setMeta("recurringUpdatedAt", snapshot.recurringUpdatedAt ?? 0),
         adapter.setMeta("initialized", true),
         adapter.setMeta(
           "hasSampleData",
@@ -481,11 +671,23 @@ export function useLedger() {
     [transactions, selectedMonth]
   );
 
+  const upcomingFixedExpense = useMemo(
+    () =>
+      computeUpcomingFixedExpense(
+        recurringRules,
+        transactions,
+        selectedMonth
+      ),
+    [recurringRules, transactions, selectedMonth]
+  );
+
   return {
     adapter,
     transactions,
     monthTransactions,
     categories,
+    recurringRules,
+    upcomingFixedExpense,
     settings,
     selectedMonth,
     setSelectedMonth,
@@ -507,6 +709,10 @@ export function useLedger() {
     updateCategory,
     deleteCategory,
     resetCategories,
+    addRecurringRule,
+    toggleRecurringRule,
+    deleteRecurringRule,
+    applyRecurringRuleNow,
     exportBackup,
     importBackup,
     clearAllData,

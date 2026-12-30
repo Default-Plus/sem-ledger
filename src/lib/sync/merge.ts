@@ -1,10 +1,11 @@
 import type {
   CategoryMeta,
   DeletedRecord,
+  RecurringRule,
   SyncSnapshot,
   Transaction,
 } from "@/types/ledger";
-import { ensureFallbackCategories } from "@/lib/categories";
+import { ensureFallbackCategories } from "../categories";
 
 const TOMBSTONE_RETENTION_MS = 90 * 24 * 60 * 60 * 1000; // 90 days
 
@@ -36,6 +37,7 @@ function serializeForCompare(snapshot: SyncSnapshot): string {
   return JSON.stringify({
     settings: snapshot.settings,
     categories: snapshot.categories,
+    recurringRules: snapshot.recurringRules ?? [],
     transactions: sortTransactions(snapshot.transactions).map((t) => ({
       id: t.id,
       type: t.type,
@@ -161,6 +163,15 @@ export function mergeSyncSnapshots(
     remote.categoriesUpdatedAt
   );
 
+  // 6. Recurring rules LWW
+  const localRecTs = local.recurringUpdatedAt ?? 0;
+  const remoteRecTs = remote.recurringUpdatedAt ?? 0;
+  const mergedRecurringRules: RecurringRule[] =
+    remoteRecTs > localRecTs
+      ? (remote.recurringRules ?? [])
+      : (local.recurringRules ?? remote.recurringRules ?? []);
+  const mergedRecurringUpdatedAt = Math.max(localRecTs, remoteRecTs);
+
   const merged: SyncSnapshot = {
     version: 2,
     updatedAt: Math.max(local.updatedAt, remote.updatedAt, now),
@@ -168,6 +179,8 @@ export function mergeSyncSnapshots(
     settingsUpdatedAt: mergedSettingsUpdatedAt,
     categories: mergedCategories,
     categoriesUpdatedAt: mergedCategoriesUpdatedAt,
+    recurringRules: mergedRecurringRules,
+    recurringUpdatedAt: mergedRecurringUpdatedAt,
     transactions: sortTransactions(finalTransactions),
     deletedIds: finalDeletedIds,
   };
@@ -225,6 +238,22 @@ export function parseRemoteSnapshot(raw: unknown): SyncSnapshot | null {
       })
     : [];
 
+  const recurringRules = Array.isArray(obj.recurringRules)
+    ? obj.recurringRules.filter((item): item is RecurringRule => {
+        if (!item || typeof item !== "object") return false;
+        const r = item as Record<string, unknown>;
+        return (
+          typeof r.id === "string" &&
+          (r.type === "expense" || r.type === "income") &&
+          typeof r.amount === "number" &&
+          r.amount > 0 &&
+          typeof r.category === "string" &&
+          typeof r.memo === "string" &&
+          typeof r.dayOfMonth === "number"
+        );
+      })
+    : [];
+
   const rawSettings = obj.settings as Record<string, unknown> | undefined;
   const monthlyBudget =
     rawSettings &&
@@ -242,6 +271,9 @@ export function parseRemoteSnapshot(raw: unknown): SyncSnapshot | null {
     categories: ensureFallbackCategories(categories),
     categoriesUpdatedAt:
       typeof obj.categoriesUpdatedAt === "number" ? obj.categoriesUpdatedAt : 0,
+    recurringRules,
+    recurringUpdatedAt:
+      typeof obj.recurringUpdatedAt === "number" ? obj.recurringUpdatedAt : 0,
     transactions: transactions.map((tx) => ({
       ...tx,
       createdAt: typeof tx.createdAt === "number" ? tx.createdAt : Date.now(),

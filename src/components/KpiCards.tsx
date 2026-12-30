@@ -13,21 +13,29 @@ import {
   X,
 } from "lucide-react";
 import type { MonthlySummary } from "@/lib/analytics";
-import { formatKRW } from "@/lib/format";
+import { formatKRW, toMonthKey } from "@/lib/format";
 
 interface KpiCardsProps {
   summary: MonthlySummary;
   monthlyBudget: number;
+  upcomingFixedExpense?: number;
   onUpdateBudget: (budget: number) => Promise<void>;
 }
 
 export function KpiCards({
   summary,
   monthlyBudget,
+  upcomingFixedExpense = 0,
   onUpdateBudget,
 }: KpiCardsProps) {
   const [editingBudget, setEditingBudget] = useState(false);
   const [budgetDraft, setBudgetDraft] = useState(String(monthlyBudget));
+
+  const currentMonthKey = toMonthKey(new Date());
+  const isCurrentMonth = summary.monthKey === currentMonthKey;
+  const monthPrefix = isCurrentMonth
+    ? "이번 달"
+    : `${Number(summary.monthKey.slice(5, 7))}월`;
 
   const startEdit = () => {
     setBudgetDraft(String(monthlyBudget));
@@ -71,7 +79,7 @@ export function KpiCards({
       <div className="rounded-2xl border border-slate-200/90 bg-white p-4.5 shadow-sm shadow-slate-900/[0.02] transition-colors dark:border-slate-800/90 dark:bg-[#111622] dark:shadow-none">
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-            이번 달 지출
+            {monthPrefix} 지출
           </span>
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-rose-500/10 text-rose-500 dark:bg-rose-500/15 dark:text-rose-400">
             <ArrowUpRight className="h-4 w-4" />
@@ -112,7 +120,7 @@ export function KpiCards({
       <div className="rounded-2xl border border-slate-200/90 bg-white p-4.5 shadow-sm shadow-slate-900/[0.02] transition-colors dark:border-slate-800/90 dark:bg-[#111622] dark:shadow-none">
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-            이번 달 수입
+            {monthPrefix} 수입
           </span>
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
             <ArrowDownRight className="h-4 w-4" />
@@ -268,11 +276,25 @@ export function KpiCards({
           </div>
           <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
             <span>
-              {summary.remainingBudget >= 0 ? "잔여 예산" : "예산 초과"}
+              {upcomingFixedExpense > 0 && isCurrentMonth
+                ? `예정 고정비 ${formatKRW(upcomingFixedExpense)}`
+                : summary.remainingBudget >= 0
+                  ? "잔여 예산"
+                  : "예산 초과"}
             </span>
             {summary.remainingDays > 0 && summary.remainingBudget > 0 ? (
               <span className="font-mono-num font-medium text-blue-600 dark:text-blue-400">
-                하루 권장 {formatKRW(summary.dailySafeSpend)}
+                하루 권장{" "}
+                {formatKRW(
+                  Math.max(
+                    0,
+                    Math.floor(
+                      (summary.remainingBudget -
+                        (isCurrentMonth ? upcomingFixedExpense : 0)) /
+                        summary.remainingDays
+                    )
+                  )
+                )}
               </span>
             ) : (
               <span>

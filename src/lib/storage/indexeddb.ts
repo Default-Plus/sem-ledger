@@ -2,6 +2,7 @@ import Dexie, { type Table } from "dexie";
 import type {
   BudgetSettings,
   CategoryMeta,
+  RecurringRule,
   StorageAdapter,
   Transaction,
 } from "@/types/ledger";
@@ -279,6 +280,15 @@ export class IndexedDBAdapter implements StorageAdapter {
 
   async saveCategories(categories: CategoryMeta[]): Promise<void> {
     await this.setMeta("categories", ensureFallbackCategories(categories));
+  }
+
+  async getRecurringRules(): Promise<RecurringRule[]> {
+    const saved = await this.getMeta<RecurringRule[]>("recurringRules");
+    return Array.isArray(saved) ? saved : [];
+  }
+
+  async saveRecurringRules(rules: RecurringRule[]): Promise<void> {
+    await this.setMeta("recurringRules", rules);
   }
 
   async getMeta<T>(key: string): Promise<T | null> {

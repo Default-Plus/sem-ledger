@@ -1,4 +1,4 @@
-const CACHE_NAME = "sem-ledger-v2";
+const CACHE_NAME = "sem-ledger-v3";
 const STATIC_ASSETS = [
   "/",
   "/manifest.json",
@@ -42,7 +42,9 @@ self.addEventListener("fetch", (event) => {
           }
           return response;
         })
-        .catch(() => caches.match("/") || caches.match(event.request))
+        .catch(() =>
+          caches.match("/").then((cached) => cached || caches.match(event.request))
+        )
     );
     return;
   }

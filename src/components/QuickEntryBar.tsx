@@ -30,6 +30,7 @@ import { parseQuickEntry } from "@/lib/parser";
 
 interface QuickEntryBarProps {
   categories: CategoryMeta[];
+  transactions: Transaction[];
   onAdd: (
     tx: Omit<Transaction, "id" | "createdAt" | "updatedAt">
   ) => Promise<Transaction>;
@@ -37,7 +38,7 @@ interface QuickEntryBarProps {
   onOpenCategoryManager: () => void;
 }
 
-const QUICK_EXAMPLES = [
+const DEFAULT_EXAMPLES = [
   "투썸 아아 4500",
   "점심 국밥 9500",
   "지하철 1500",
@@ -47,6 +48,7 @@ const QUICK_EXAMPLES = [
 
 export function QuickEntryBar({
   categories,
+  transactions,
   onAdd,
   onOpenManual,
   onOpenCategoryManager,
@@ -60,6 +62,22 @@ export function QuickEntryBar({
   const [showCatPicker, setShowCatPicker] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
+  // Support URL deep-link quick entry: /?q=투썸+아아+4500 (Samsung Routines / Shortcuts)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const q = params.get("q")?.trim();
+    if (q) {
+      setRawInput(q);
+      inputRef.current?.focus();
+      params.delete("q");
+      const nextSearch = params.toString();
+      const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`;
+      window.history.replaceState(null, "", nextUrl);
+    }
+  }, []);
+
+  // Global "/" shortcut to jump straight to quick entry
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -76,6 +94,41 @@ export function QuickEntryBar({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
+
+  // Compute top frequent real entries as 1-tap smart suggestions
+  const smartSuggestions = useMemo(() => {
+    const realTxs = transactions.filter((tx) => !tx.id.startsWith("sample-"));
+    if (realTxs.length < 3) {
+      return { isSmart: false, chips: [...DEFAULT_EXAMPLES] };
+    }
+
+    const counts = new Map<
+      string,
+      { label: string; count: number; latest: number }
+    >();
+    for (const tx of realTxs) {
+      const sign = tx.type === "income" ? "+" : "";
+      const key = `${tx.type}|${tx.memo}|${tx.amount}`;
+      const label = `${tx.memo} ${sign}${tx.amount}`;
+      const prev = counts.get(key);
+      if (prev) {
+        prev.count += 1;
+        prev.latest = Math.max(prev.latest, tx.createdAt);
+      } else {
+        counts.set(key, { label, count: 1, latest: tx.createdAt });
+      }
+    }
+
+    const top = Array.from(counts.values())
+      .sort((a, b) => b.count - a.count || b.latest - a.latest)
+      .slice(0, 5)
+      .map((item) => item.label);
+
+    return {
+      isSmart: top.length > 0,
+      chips: top.length > 0 ? top : [...DEFAULT_EXAMPLES],
+    };
+  }, [transactions]);
 
   const parsed = useMemo(
     () => parseQuickEntry(rawInput, categories),
@@ -330,9 +383,9 @@ export function QuickEntryBar({
       ) : (
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
           <span className="mr-1 text-[11px] font-medium text-slate-400 dark:text-slate-500">
-            빠른 예시:
+            {smartSuggestions.isSmart ? "자주 쓰는 입력:" : "빠른 예시:"}
           </span>
-          {QUICK_EXAMPLES.map((example) => (
+          {smartSuggestions.chips.map((example) => (
             <button
               key={example}
               type="button"

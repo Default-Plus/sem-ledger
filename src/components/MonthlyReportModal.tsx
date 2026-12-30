@@ -604,57 +604,65 @@ export function MonthlyReportModal({
         )}
 
         {/* Print Category Breakdown + Top 5 */}
-        <section className="mt-5 grid grid-cols-2 gap-4">
+        <section className="mt-5 grid grid-cols-2 gap-4 break-inside-avoid">
           <div className="rounded-lg border border-slate-200 p-3.5">
             <h2 className="mb-2.5 text-xs font-bold text-slate-900">
               카테고리별 지출
             </h2>
-            <table className="w-full text-xs">
-              <tbody>
-                {summary.categoryBreakdown.map((item) => (
-                  <tr
-                    key={item.category}
-                    className="border-b border-slate-100 last:border-0"
-                  >
-                    <td className="py-1.5 font-medium text-slate-800">
-                      {item.label} ({item.count}건)
-                    </td>
-                    <td className="font-mono-num py-1.5 text-right text-slate-500">
-                      {item.percentage}%
-                    </td>
-                    <td className="font-mono-num py-1.5 text-right font-bold text-slate-900">
-                      {formatKRW(item.amount)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            {summary.categoryBreakdown.length === 0 ? (
+              <p className="py-3 text-xs text-slate-400">지출 내역 없음</p>
+            ) : (
+              <table className="w-full text-xs">
+                <tbody>
+                  {summary.categoryBreakdown.map((item) => (
+                    <tr
+                      key={item.category}
+                      className="border-b border-slate-100 last:border-0"
+                    >
+                      <td className="py-1.5 font-medium text-slate-800">
+                        {item.label} ({item.count}건)
+                      </td>
+                      <td className="font-mono-num py-1.5 text-right text-slate-500">
+                        {item.percentage}%
+                      </td>
+                      <td className="font-mono-num py-1.5 text-right font-bold text-slate-900">
+                        {formatKRW(item.amount)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </div>
 
           <div className="rounded-lg border border-slate-200 p-3.5">
             <h2 className="mb-2.5 text-xs font-bold text-slate-900">
               주요 지출 TOP 5
             </h2>
-            <table className="w-full text-xs">
-              <tbody>
-                {report.topExpenses.map((tx, idx) => (
-                  <tr
-                    key={tx.id}
-                    className="border-b border-slate-100 last:border-0"
-                  >
-                    <td className="py-1.5 text-slate-800">
-                      {idx + 1}. {tx.memo}
-                    </td>
-                    <td className="font-mono-num py-1.5 text-right text-slate-500">
-                      {tx.date.slice(5)}
-                    </td>
-                    <td className="font-mono-num py-1.5 text-right font-bold text-slate-900">
-                      {formatKRW(tx.amount)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            {report.topExpenses.length === 0 ? (
+              <p className="py-3 text-xs text-slate-400">지출 내역 없음</p>
+            ) : (
+              <table className="w-full text-xs">
+                <tbody>
+                  {report.topExpenses.map((tx, idx) => (
+                    <tr
+                      key={tx.id}
+                      className="border-b border-slate-100 last:border-0"
+                    >
+                      <td className="py-1.5 text-slate-800">
+                        {idx + 1}. {tx.memo}
+                      </td>
+                      <td className="font-mono-num py-1.5 text-right text-slate-500">
+                        {tx.date.slice(5)}
+                      </td>
+                      <td className="font-mono-num py-1.5 text-right font-bold text-slate-900">
+                        {formatKRW(tx.amount)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </div>
         </section>
 
@@ -663,40 +671,49 @@ export function MonthlyReportModal({
           <h2 className="mb-2 text-xs font-bold text-slate-900">
             전체 거래 내역 ({report.monthTransactions.length}건)
           </h2>
-          <table className="w-full border-collapse text-xs">
-            <thead>
-              <tr className="border-y border-slate-300 bg-slate-50 text-left text-[11px] text-slate-600">
-                <th className="px-2 py-1.5">날짜</th>
-                <th className="px-2 py-1.5">구분</th>
-                <th className="px-2 py-1.5">카테고리</th>
-                <th className="px-2 py-1.5">메모</th>
-                <th className="px-2 py-1.5 text-right">금액</th>
-              </tr>
-            </thead>
-            <tbody>
-              {report.monthTransactions.map((tx) => {
-                const cat = resolveCategory(categories, tx.category, tx.type);
-                return (
-                  <tr key={tx.id} className="border-b border-slate-100">
-                    <td className="font-mono-num px-2 py-1.5 text-slate-600">
-                      {tx.date}
-                    </td>
-                    <td className="px-2 py-1.5">
-                      {tx.type === "income" ? "수입" : "지출"}
-                    </td>
-                    <td className="px-2 py-1.5">{cat.label}</td>
-                    <td className="px-2 py-1.5 font-medium text-slate-900">
-                      {tx.memo}
-                    </td>
-                    <td className="font-mono-num px-2 py-1.5 text-right font-semibold">
-                      {tx.type === "income" ? "+" : "-"}
-                      {formatKRW(tx.amount)}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          {report.monthTransactions.length === 0 ? (
+            <p className="py-4 text-xs text-slate-400">
+              선택한 월에 기록된 거래 내역이 없습니다.
+            </p>
+          ) : (
+            <table className="w-full border-collapse text-xs">
+              <thead>
+                <tr className="border-y border-slate-300 bg-slate-50 text-left text-[11px] text-slate-600">
+                  <th className="px-2 py-1.5">날짜</th>
+                  <th className="px-2 py-1.5">구분</th>
+                  <th className="px-2 py-1.5">카테고리</th>
+                  <th className="px-2 py-1.5">메모</th>
+                  <th className="px-2 py-1.5 text-right">금액</th>
+                </tr>
+              </thead>
+              <tbody>
+                {report.monthTransactions.map((tx) => {
+                  const cat = resolveCategory(categories, tx.category, tx.type);
+                  return (
+                    <tr
+                      key={tx.id}
+                      className="break-inside-avoid border-b border-slate-100"
+                    >
+                      <td className="font-mono-num px-2 py-1.5 text-slate-600">
+                        {tx.date}
+                      </td>
+                      <td className="px-2 py-1.5">
+                        {tx.type === "income" ? "수입" : "지출"}
+                      </td>
+                      <td className="px-2 py-1.5">{cat.label}</td>
+                      <td className="px-2 py-1.5 font-medium text-slate-900">
+                        {tx.memo}
+                      </td>
+                      <td className="font-mono-num px-2 py-1.5 text-right font-semibold">
+                        {tx.type === "income" ? "+" : "-"}
+                        {formatKRW(tx.amount)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
         </section>
       </article>
     </>

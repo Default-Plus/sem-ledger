@@ -1,6 +1,7 @@
 import type {
   CategoryMeta,
   LedgerBackup,
+  RecurringRule,
   StorageAdapter,
 } from "@/types/ledger";
 import { IndexedDBAdapter } from "./indexeddb";
@@ -17,11 +18,13 @@ export function getStorageAdapter(): StorageAdapter {
 export async function createBackupPayload(
   adapter: StorageAdapter
 ): Promise<LedgerBackup> {
-  const [transactions, settings, categories] = await Promise.all([
-    adapter.listTransactions(),
-    adapter.getSettings(),
-    adapter.getCategories(),
-  ]);
+  const [transactions, settings, categories, recurringRules] =
+    await Promise.all([
+      adapter.listTransactions(),
+      adapter.getSettings(),
+      adapter.getCategories(),
+      adapter.getRecurringRules(),
+    ]);
 
   return {
     version: 1,
@@ -29,6 +32,7 @@ export async function createBackupPayload(
     provider: adapter.id,
     settings,
     categories,
+    recurringRules,
     transactions,
   };
 }
@@ -70,6 +74,22 @@ export function validateBackupPayload(raw: unknown): LedgerBackup | null {
       })
     : undefined;
 
+  const validRecurring = Array.isArray(obj.recurringRules)
+    ? obj.recurringRules.filter((rule): rule is RecurringRule => {
+        if (!rule || typeof rule !== "object") return false;
+        const r = rule as Record<string, unknown>;
+        return (
+          typeof r.id === "string" &&
+          (r.type === "expense" || r.type === "income") &&
+          typeof r.amount === "number" &&
+          r.amount > 0 &&
+          typeof r.category === "string" &&
+          typeof r.memo === "string" &&
+          typeof r.dayOfMonth === "number"
+        );
+      })
+    : undefined;
+
   const rawSettings = obj.settings as Record<string, unknown> | undefined;
   const monthlyBudget =
     rawSettings &&
@@ -92,6 +112,7 @@ export function validateBackupPayload(raw: unknown): LedgerBackup | null {
     ...(validCategories && validCategories.length > 0
       ? { categories: validCategories }
       : {}),
+    ...(validRecurring ? { recurringRules: validRecurring } : {}),
     transactions: validTxs.map((tx) => ({
       ...tx,
       createdAt: typeof tx.createdAt === "number" ? tx.createdAt : Date.now(),

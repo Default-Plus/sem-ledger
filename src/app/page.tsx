@@ -1,5 +1,5 @@
-import { FlowLedgerApp } from "@/components/FlowLedgerApp";
+import { SemLedgerApp } from "@/components/SemLedgerApp";
 
 export default function HomePage() {
-  return <FlowLedgerApp />;
+  return <SemLedgerApp />;
 }
