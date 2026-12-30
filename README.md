@@ -21,6 +21,9 @@
   - 월 지출(전월 대비 증감률), 월 수입(수지율), 순현금흐름, 월 예산 및 하루 권장 가용액 KPI 카드
   - 클릭 필터링 가능한 일별 지출 막대 차트(평균선 포함) & 카테고리별 도넛 차트
   - 날짜별 수입(`+`)·지출(`-`)과 무지출 데이를 한눈에 보는 소비 캘린더
+- **월간 재무 리포트 내보내기 (`src/lib/report.ts`):**
+  - 원하는 월을 선택해 핵심 KPI·자동 결산 인사이트·카테고리 비중·주요 지출 TOP 5·수입원 구성 미리보기
+  - **PDF 보고서(A4 전용 인쇄 레이아웃)**, **고해상도 요약 카드 PNG(Canvas 1080×1350)**, **월별 리포트 CSV**, **마크다운(`.md` / 복사)** 4종 내보내기 지원
 - **Local-First + Google Drive 동기화 (`src/lib/sync/`):**
   - 브라우저 IndexedDB(`sem-ledger-db`) 영구 저장 + 네이티브 PWA 설치(192/512/maskable PNG 아이콘)
   - Google Drive `appDataFolder` (`sem-ledger-sync.json`) 기반 항목별 LWW(Last-Write-Wins) 병합 + 삭제 Tombstone 동기화 + 3초 디바운스 자동 동기화

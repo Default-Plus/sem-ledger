@@ -13,6 +13,7 @@ import { QuickEntryBar } from "./QuickEntryBar";
 import { KpiCards } from "./KpiCards";
 import { SpendingCharts } from "./SpendingCharts";
 import { MonthlyCalendar } from "./MonthlyCalendar";
+import { MonthlyReportModal } from "./MonthlyReportModal";
 import { TransactionList } from "./TransactionList";
 import { EditTransactionModal } from "./EditTransactionModal";
 import {
@@ -49,6 +50,7 @@ export function FlowLedgerApp() {
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("general");
+  const [reportOpen, setReportOpen] = useState(false);
 
   const openSettings = (tab: SettingsTab = "general") => {
     setSettingsTab(tab);
@@ -88,6 +90,7 @@ export function FlowLedgerApp() {
 
   return (
     <div className="min-h-screen pb-16">
+      <div className={reportOpen ? "no-print" : undefined}>
       <Header
         selectedMonth={ledger.selectedMonth}
         onChangeMonth={handleMonthChange}
@@ -95,6 +98,7 @@ export function FlowLedgerApp() {
         onToggleTheme={toggleTheme}
         mounted={mounted}
         onOpenSettings={() => openSettings("general")}
+        onOpenReport={() => setReportOpen(true)}
         providerLabel={ledger.adapter.label}
         canInstallPwa={pwa.canInstall}
         onInstallPwa={() => void pwa.triggerInstall()}
@@ -259,7 +263,7 @@ export function FlowLedgerApp() {
       {ledger.toast && (
         <div
           role="status"
-          className="fixed bottom-5 right-5 z-50 flex items-center gap-3 rounded-xl border border-slate-700/80 bg-slate-900 px-4 py-3 text-xs font-medium text-white shadow-xl dark:border-slate-700 dark:bg-slate-800"
+          className="no-print fixed bottom-5 right-5 z-50 flex items-center gap-3 rounded-xl border border-slate-700/80 bg-slate-900 px-4 py-3 text-xs font-medium text-white shadow-xl dark:border-slate-700 dark:bg-slate-800"
         >
           <span>{ledger.toast.message}</span>
           {ledger.toast.undoTx && (
@@ -282,6 +286,17 @@ export function FlowLedgerApp() {
           </button>
         </div>
       )}
+      </div>
+
+      <MonthlyReportModal
+        open={reportOpen}
+        initialMonth={ledger.selectedMonth}
+        transactions={ledger.transactions}
+        categories={ledger.categories}
+        monthlyBudget={ledger.settings.monthlyBudget}
+        onClose={() => setReportOpen(false)}
+        onToast={ledger.showToast}
+      />
     </div>
   );
 }

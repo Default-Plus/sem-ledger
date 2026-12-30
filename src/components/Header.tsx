@@ -7,6 +7,7 @@ import {
   CloudOff,
   Database,
   Download,
+  FileText,
   Moon,
   RefreshCw,
   Settings2,
@@ -23,6 +24,7 @@ interface HeaderProps {
   onToggleTheme: () => void;
   mounted: boolean;
   onOpenSettings: () => void;
+  onOpenReport: () => void;
   providerLabel: string;
   canInstallPwa: boolean;
   onInstallPwa: () => void;
@@ -38,6 +40,7 @@ export function Header({
   onToggleTheme,
   mounted,
   onOpenSettings,
+  onOpenReport,
   providerLabel,
   canInstallPwa,
   onInstallPwa,
@@ -207,6 +210,16 @@ export function Header({
             ) : (
               <span className="h-4 w-4" />
             )}
+          </button>
+          <button
+            type="button"
+            onClick={onOpenReport}
+            className="flex h-9 items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-3 text-xs font-semibold text-slate-700 transition-all hover:border-blue-400/60 hover:bg-blue-50/60 hover:text-blue-700 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-200 dark:hover:border-blue-500/50 dark:hover:bg-blue-500/10 dark:hover:text-blue-300"
+            aria-label="월간 리포트 내보내기"
+            title="월간 리포트"
+          >
+            <FileText className="h-4 w-4" />
+            <span className="hidden sm:inline">리포트</span>
           </button>
           <button
             type="button"
