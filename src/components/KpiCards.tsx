@@ -286,7 +286,13 @@ export function KpiCards({
                 className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--sem-muted)] hover:text-[var(--sem-text)]"
                 title="월 목표 예산 수정"
               >
-                <span>{dailySafeToSpend > 0 ? "하루 권장" : "월 예산"}</span>
+                <span>
+                  {dailySafeToSpend > 0
+                    ? "하루 권장"
+                    : summary.remainingBudget < 0
+                      ? "예산 초과"
+                      : "잔여 예산"}
+                </span>
                 <Pencil className="h-2.5 w-2.5" />
               </button>
               <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--sem-sub)] text-[var(--sem-text)]">

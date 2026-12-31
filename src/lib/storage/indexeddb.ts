@@ -46,7 +46,9 @@ export function buildSampleTransactions(now: Date = new Date()): Transaction[] {
   const todayDay = now.getDate();
 
   const clampDay = (day: number) =>
-    `${currentMonth}-${String(Math.min(day, todayDay)).padStart(2, "0")}`;
+    day <= todayDay
+      ? `${currentMonth}-${String(day).padStart(2, "0")}`
+      : `${prevMonth}-${String(day).padStart(2, "0")}`;
 
   const baseTs = now.getTime();
 
