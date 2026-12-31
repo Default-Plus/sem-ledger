@@ -116,24 +116,24 @@ export function EditTransactionModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label={transaction ? "거래 내역 수정" : "거래 내역 추가"}
     >
       <div
-        className="w-full max-w-md rounded-t-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-[#121826] sm:rounded-2xl"
+        className="w-full max-w-md rounded-t-2xl border border-[var(--sem-border-strong)] bg-[var(--sem-card)] p-5 text-[var(--sem-text)] shadow-2xl sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-base font-bold text-slate-900 dark:text-white">
+          <h3 className="text-base font-bold text-[var(--sem-text)]">
             {transaction ? "내역 수정" : "상세 내역 추가"}
           </h3>
           <button
             type="button"
             onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--sem-muted)] hover:bg-[var(--sem-sub)] hover:text-[var(--sem-text)]"
             aria-label="닫기"
           >
             <X className="h-4 w-4" />
@@ -141,33 +141,41 @@ export function EditTransactionModal({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1 dark:bg-slate-900">
+          <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-[var(--sem-sub)] p-1">
             <button
               type="button"
               onClick={() => handleTypeChange("expense")}
-              className={`rounded-lg py-2 text-xs font-bold transition-all ${
+              className="rounded-lg py-2 text-xs font-bold transition-all"
+              style={
                 type === "expense"
-                  ? "bg-white text-rose-600 shadow-xs dark:bg-slate-800 dark:text-rose-400"
-                  : "text-slate-500 dark:text-slate-400"
-              }`}
+                  ? {
+                      backgroundColor: "var(--sem-card)",
+                      color: "var(--sem-exp)",
+                    }
+                  : { color: "var(--sem-muted)" }
+              }
             >
               지출
             </button>
             <button
               type="button"
               onClick={() => handleTypeChange("income")}
-              className={`rounded-lg py-2 text-xs font-bold transition-all ${
+              className="rounded-lg py-2 text-xs font-bold transition-all"
+              style={
                 type === "income"
-                  ? "bg-white text-emerald-600 shadow-xs dark:bg-slate-800 dark:text-emerald-400"
-                  : "text-slate-500 dark:text-slate-400"
-              }`}
+                  ? {
+                      backgroundColor: "var(--sem-card)",
+                      color: "var(--sem-inc)",
+                    }
+                  : { color: "var(--sem-muted)" }
+              }
             >
               수입
             </button>
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-400">
+            <label className="mb-1.5 block text-xs font-semibold text-[var(--sem-muted)]">
               금액 (원)
             </label>
             <input
@@ -177,7 +185,7 @@ export function EditTransactionModal({
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               placeholder="0"
-              className="font-mono-num h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-lg font-bold text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-[#0B0F18] dark:text-white"
+              className="font-mono-num h-11 w-full rounded-xl border border-[var(--sem-border)] bg-[var(--sem-bg)] px-3.5 text-lg font-bold text-[var(--sem-text)] focus:border-[var(--sem-accent)] focus:outline-none"
             />
             <div className="mt-2 flex gap-1.5">
               {QUICK_AMOUNTS.map((val) => (
@@ -185,7 +193,7 @@ export function EditTransactionModal({
                   key={val}
                   type="button"
                   onClick={() => handleAddQuickAmount(val)}
-                  className="font-mono-num flex-1 rounded-lg border border-slate-200/80 bg-slate-50 py-1 text-[11px] font-semibold text-slate-600 transition-colors hover:border-blue-400 hover:text-blue-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 dark:hover:border-blue-500/60 dark:hover:text-blue-400"
+                  className="font-mono-num flex-1 rounded-lg border border-[var(--sem-border)] bg-[var(--sem-sub)] py-1 text-[11px] font-semibold text-[var(--sem-muted)] transition-colors hover:border-[var(--sem-border-strong)] hover:text-[var(--sem-text)]"
                 >
                   +{val >= 10_000 ? `${val / 10_000}만` : `${val / 1_000}천`}
                 </button>
@@ -195,7 +203,7 @@ export function EditTransactionModal({
 
           <div>
             <div className="mb-1.5 flex items-center justify-between">
-              <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+              <label className="text-xs font-semibold text-[var(--sem-muted)]">
                 카테고리
               </label>
               <button
@@ -204,7 +212,7 @@ export function EditTransactionModal({
                   onClose();
                   onOpenCategoryManager();
                 }}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:underline dark:text-blue-400"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--sem-accent-text)] hover:underline"
               >
                 <Settings2 className="h-3 w-3" />
                 추가·수정
@@ -218,11 +226,18 @@ export function EditTransactionModal({
                     key={cat.id}
                     type="button"
                     onClick={() => setCategory(cat.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all ${
+                    className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-opacity hover:opacity-90"
+                    style={
                       active
-                        ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
-                        : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-700"
-                    }`}
+                        ? {
+                            backgroundColor: "var(--sem-sel-bg)",
+                            color: "var(--sem-sel-fg)",
+                          }
+                        : {
+                            backgroundColor: "var(--sem-sub)",
+                            color: "var(--sem-text)",
+                          }
+                    }
                   >
                     <span
                       className="h-2 w-2 rounded-full"
@@ -237,7 +252,7 @@ export function EditTransactionModal({
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-400">
+              <label className="mb-1.5 block text-xs font-semibold text-[var(--sem-muted)]">
                 메모
               </label>
               <input
@@ -245,11 +260,11 @@ export function EditTransactionModal({
                 value={memo}
                 onChange={(e) => setMemo(e.target.value)}
                 placeholder="예: 투썸 아아"
-                className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-[#0B0F18] dark:text-white"
+                className="h-10 w-full rounded-xl border border-[var(--sem-border)] bg-[var(--sem-bg)] px-3 text-sm text-[var(--sem-text)] focus:border-[var(--sem-accent)] focus:outline-none"
               />
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-slate-600 dark:text-slate-400">
+              <label className="mb-1.5 block text-xs font-semibold text-[var(--sem-muted)]">
                 날짜
               </label>
               <input
@@ -257,7 +272,7 @@ export function EditTransactionModal({
                 required
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="font-mono-num h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-[#0B0F18] dark:text-white"
+                className="font-mono-num h-10 w-full rounded-xl border border-[var(--sem-border)] bg-[var(--sem-bg)] px-3 text-sm text-[var(--sem-text)] focus:border-[var(--sem-accent)] focus:outline-none"
               />
             </div>
           </div>
@@ -266,14 +281,14 @@ export function EditTransactionModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl px-4 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+              className="rounded-xl px-4 py-2.5 text-xs font-semibold text-[var(--sem-muted)] hover:bg-[var(--sem-sub)] hover:text-[var(--sem-text)]"
             >
               취소
             </button>
             <button
               type="submit"
               disabled={saving || !amount || Number(amount) <= 0}
-              className="rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition-all hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-xl bg-[var(--sem-accent)] px-5 py-2.5 text-xs font-semibold text-[var(--sem-accent-fg)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
             >
               {transaction ? "변경 사항 저장" : "기록하기"}
             </button>

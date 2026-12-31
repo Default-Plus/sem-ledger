@@ -348,30 +348,30 @@ export function SettingsBackupModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label="설정 및 카테고리 관리"
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-[#121826] sm:rounded-2xl"
+        className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border border-[var(--sem-border-strong)] bg-[var(--sem-card)] text-[var(--sem-text)] shadow-2xl sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="flex items-center justify-between border-b border-slate-200/80 px-5 pt-5 pb-3.5 dark:border-slate-800">
+        <div className="flex items-center justify-between border-b border-[var(--sem-border)] px-5 pt-5 pb-3.5">
           <div>
-            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+            <h3 className="text-base font-bold text-[var(--sem-text)]">
               설정 · 카테고리 · 백업
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              예산, 커스텀 카테고리 및 Local-First 데이터 관리
+            <p className="text-xs text-[var(--sem-muted)]">
+              색감 프리셋, 예산, 고정비 및 데이터 관리
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--sem-muted)] hover:bg-[var(--sem-sub)] hover:text-[var(--sem-text)]"
             aria-label="닫기"
           >
             <X className="h-4 w-4" />
@@ -380,43 +380,44 @@ export function SettingsBackupModal({
 
         {/* Top Tabs */}
         <div className="px-5 pt-3.5">
-          <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-900">
-            <button
-              type="button"
-              onClick={() => setActiveTab("general")}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-all ${
-                activeTab === "general"
-                  ? "bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white"
-                  : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
-              }`}
-            >
-              <Database className="h-3.5 w-3.5" />
-              일반 · 백업
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("recurring")}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-all ${
-                activeTab === "recurring"
-                  ? "bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white"
-                  : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
-              }`}
-            >
-              <Repeat className="h-3.5 w-3.5" />
-              고정비 ({recurringRules.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("categories")}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-all ${
-                activeTab === "categories"
-                  ? "bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white"
-                  : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
-              }`}
-            >
-              <Tags className="h-3.5 w-3.5" />
-              카테고리 ({categories.length})
-            </button>
+          <div className="grid grid-cols-3 gap-1 rounded-xl bg-[var(--sem-sub)] p-1">
+            {(
+              [
+                { id: "general", label: "일반 · 백업", icon: Database },
+                {
+                  id: "recurring",
+                  label: `고정비 (${recurringRules.length})`,
+                  icon: Repeat,
+                },
+                {
+                  id: "categories",
+                  label: `카테고리 (${categories.length})`,
+                  icon: Tags,
+                },
+              ] as const
+            ).map((tab) => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-all"
+                  style={
+                    active
+                      ? {
+                          backgroundColor: "var(--sem-card)",
+                          color: "var(--sem-text)",
+                        }
+                      : { color: "var(--sem-muted)" }
+                  }
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -425,15 +426,15 @@ export function SettingsBackupModal({
           {activeTab === "general" ? (
             <div className="space-y-4">
               {/* 0. Color Palette Preset Picker (4 Solid Matte Palettes) */}
-              <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-[#0C1019]">
+              <div className="rounded-xl border border-[var(--sem-border)] bg-[var(--sem-bg)] p-4">
                 <div className="mb-2.5 flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
-                    <Palette className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
-                    <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                    <Palette className="h-3.5 w-3.5 text-[var(--sem-muted)]" />
+                    <span className="text-xs font-bold text-[var(--sem-text)]">
                       색감 프리셋
                     </span>
                   </div>
-                  <span className="text-[11px] text-slate-400">
+                  <span className="text-[11px] text-[var(--sem-muted)]">
                     즉시 반영 · 기기별 저장
                   </span>
                 </div>
@@ -445,11 +446,18 @@ export function SettingsBackupModal({
                         key={preset.id}
                         type="button"
                         onClick={() => onChangePalette(preset.id)}
-                        className={`flex items-start gap-2.5 rounded-xl border p-2.5 text-left transition-all ${
+                        className="flex items-start gap-2.5 rounded-xl border p-2.5 text-left transition-all"
+                        style={
                           active
-                            ? "border-blue-500 bg-blue-500/8 ring-1 ring-blue-500/30 dark:border-blue-400 dark:bg-blue-500/12"
-                            : "border-slate-200/80 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900/70 dark:hover:border-slate-700"
-                        }`}
+                            ? {
+                                borderColor: "var(--sem-accent)",
+                                backgroundColor: "var(--sem-accent-bg)",
+                              }
+                            : {
+                                borderColor: "var(--sem-border)",
+                                backgroundColor: "var(--sem-card)",
+                              }
+                        }
                       >
                         <span className="mt-0.5 flex shrink-0 -space-x-1">
                           <span
@@ -462,13 +470,13 @@ export function SettingsBackupModal({
                           />
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="flex items-center justify-between gap-1 text-xs font-bold text-slate-900 dark:text-white">
+                          <span className="flex items-center justify-between gap-1 text-xs font-bold text-[var(--sem-text)]">
                             <span className="truncate">{preset.name}</span>
                             {active && (
-                              <Check className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
+                              <Check className="h-3.5 w-3.5 shrink-0 text-[var(--sem-accent-text)]" />
                             )}
                           </span>
-                          <span className="mt-0.5 block truncate text-[10px] text-slate-500 dark:text-slate-400">
+                          <span className="mt-0.5 block truncate text-[10px] text-[var(--sem-muted)]">
                             {preset.description}
                           </span>
                         </span>
@@ -479,16 +487,16 @@ export function SettingsBackupModal({
               </div>
 
               {/* PWA Install Status Card */}
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-blue-500/25 bg-blue-500/8 p-3.5 dark:border-blue-500/30 dark:bg-blue-500/10">
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--sem-border)] bg-[var(--sem-bg)] p-3.5">
                 <div className="flex items-center gap-2.5">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-600/15 text-blue-600 dark:text-blue-400">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--sem-accent-bg)] text-[var(--sem-accent-text)]">
                     <Smartphone className="h-4 w-4" />
                   </span>
                   <div>
-                    <p className="text-xs font-bold text-slate-900 dark:text-white">
+                    <p className="text-xs font-bold text-[var(--sem-text)]">
                       웹앱(PWA) 설치
                     </p>
-                    <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                    <p className="text-[11px] text-[var(--sem-muted)]">
                       {isPwaInstalled
                         ? "앱 모드로 실행 중입니다."
                         : canInstallPwa
@@ -498,7 +506,7 @@ export function SettingsBackupModal({
                   </div>
                 </div>
                 {isPwaInstalled ? (
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[var(--sem-inc-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--sem-inc)]">
                     <CheckCircle2 className="h-3 w-3" />
                     설치됨
                   </span>
@@ -506,7 +514,7 @@ export function SettingsBackupModal({
                   <button
                     type="button"
                     onClick={onInstallPwa}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[var(--sem-accent)] px-3 py-1.5 text-xs font-semibold text-[var(--sem-accent-fg)] hover:opacity-90"
                   >
                     <Download className="h-3.5 w-3.5" />
                     설치
@@ -517,9 +525,9 @@ export function SettingsBackupModal({
               {/* 1. Monthly Budget */}
               <form
                 onSubmit={handleSaveBudget}
-                className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-[#0C1019]"
+                className="rounded-xl border border-[var(--sem-border)] bg-[var(--sem-bg)] p-4"
               >
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                <label className="block text-xs font-bold text-[var(--sem-text)]">
                   월 목표 예산 (원)
                 </label>
                 <div className="mt-2 flex gap-2">
@@ -529,11 +537,11 @@ export function SettingsBackupModal({
                     step={10000}
                     value={budgetInput}
                     onChange={(e) => setBudgetInput(e.target.value)}
-                    className="font-mono-num h-9 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-sm font-bold text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                    className="font-mono-num h-9 flex-1 rounded-lg border border-[var(--sem-border)] bg-[var(--sem-card)] px-3 text-sm font-bold text-[var(--sem-text)] focus:border-[var(--sem-accent)] focus:outline-none"
                   />
                   <button
                     type="submit"
-                    className="rounded-lg bg-blue-600 px-3.5 text-xs font-semibold text-white hover:bg-blue-700"
+                    className="rounded-lg bg-[var(--sem-accent)] px-3.5 text-xs font-semibold text-[var(--sem-accent-fg)] hover:opacity-90"
                   >
                     저장
                   </button>
@@ -541,30 +549,30 @@ export function SettingsBackupModal({
               </form>
 
               {/* 2. Storage Adapter Architecture Status */}
-              <div className="rounded-xl border border-slate-200/80 p-4 dark:border-slate-800">
+              <div className="rounded-xl border border-[var(--sem-border)] p-4">
                 <div className="mb-3 flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <span className="text-xs font-bold text-[var(--sem-text)]">
                     스토리지 어댑터 (StorageAdapter)
                   </span>
-                  <span className="font-mono-num text-[11px] text-slate-400">
+                  <span className="font-mono-num text-[11px] text-[var(--sem-muted)]">
                     총 {totalCount}건 저장됨
                   </span>
                 </div>
 
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/8 px-3 py-2.5">
+                  <div className="flex items-center justify-between rounded-lg border border-[var(--sem-border)] bg-[var(--sem-bg)] px-3 py-2.5">
                     <div className="flex items-center gap-2.5">
-                      <Database className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                      <Database className="h-4 w-4 text-[var(--sem-inc)]" />
                       <div>
-                        <p className="text-xs font-bold text-slate-900 dark:text-white">
+                        <p className="text-xs font-bold text-[var(--sem-text)]">
                           Local IndexedDB (Dexie)
                         </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        <p className="text-[11px] text-[var(--sem-muted)]">
                           오프라인 동작 · 외부 서버 전송 없음
                         </p>
                       </div>
                     </div>
-                    <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-[var(--sem-inc-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--sem-inc)]">
                       <CheckCircle2 className="h-3 w-3" />
                       활성
                     </span>
@@ -572,37 +580,51 @@ export function SettingsBackupModal({
 
                   {/* Google Drive Cloud Sync Panel */}
                   <div
-                    className={`rounded-lg border p-3 ${
+                    className="rounded-lg border p-3"
+                    style={
                       driveSync.connected
                         ? driveSync.status === "token-expired"
-                          ? "border-amber-500/35 bg-amber-500/8"
+                          ? {
+                              borderColor: "rgba(245, 158, 11, 0.4)",
+                              backgroundColor: "rgba(245, 158, 11, 0.08)",
+                            }
                           : driveSync.status === "error"
-                            ? "border-rose-500/35 bg-rose-500/8"
-                            : "border-blue-500/35 bg-blue-500/8"
-                        : "border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-[#0C1019]"
-                    }`}
+                            ? {
+                                borderColor: "var(--sem-exp)",
+                                backgroundColor: "var(--sem-exp-bg)",
+                              }
+                            : {
+                                borderColor: "var(--sem-accent)",
+                                backgroundColor: "var(--sem-accent-bg)",
+                              }
+                        : {
+                            borderColor: "var(--sem-border)",
+                            backgroundColor: "var(--sem-bg)",
+                          }
+                    }
                   >
                     <div className="flex items-start justify-between gap-2.5">
                       <div className="flex min-w-0 items-start gap-2.5">
                         {driveSync.status === "token-expired" ||
                         driveSync.status === "error" ? (
-                          <CloudOff className="mt-0.5 h-4 w-4 shrink-0 text-amber-500 dark:text-amber-400" />
+                          <CloudOff className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
                         ) : (
                           <Cloud
-                            className={`mt-0.5 h-4 w-4 shrink-0 ${
-                              driveSync.connected
-                                ? "text-blue-600 dark:text-blue-400"
-                                : "text-slate-400"
-                            }`}
+                            className="mt-0.5 h-4 w-4 shrink-0"
+                            style={{
+                              color: driveSync.connected
+                                ? "var(--sem-accent-text)"
+                                : "var(--sem-muted)",
+                            }}
                           />
                         )}
                         <div className="min-w-0">
-                          <p className="text-xs font-bold text-slate-900 dark:text-white">
+                          <p className="text-xs font-bold text-[var(--sem-text)]">
                             Google Drive 동기화 (AppData)
                           </p>
                           {!driveSync.configured ? (
-                            <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-                              <code className="rounded bg-slate-200/80 px-1 py-0.5 font-mono text-[10px] dark:bg-slate-800">
+                            <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--sem-muted)]">
+                              <code className="rounded bg-[var(--sem-sub)] px-1 py-0.5 font-mono text-[10px]">
                                 NEXT_PUBLIC_GOOGLE_CLIENT_ID
                               </code>{" "}
                               환경변수를 설정하면 폰 ↔ PC 자동 병합 동기화가 활성화됩니다.
@@ -610,11 +632,11 @@ export function SettingsBackupModal({
                           ) : driveSync.connected ? (
                             <div className="mt-0.5 space-y-0.5">
                               {driveSync.userEmail && (
-                                <p className="truncate text-[11px] font-medium text-slate-700 dark:text-slate-300">
+                                <p className="truncate text-[11px] font-medium text-[var(--sem-text)]">
                                   {driveSync.userEmail}
                                 </p>
                               )}
-                              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              <p className="text-[11px] text-[var(--sem-muted)]">
                                 {driveSync.status === "syncing"
                                   ? "Google Drive와 변경 사항 병합 중..."
                                   : driveSync.status === "token-expired"
@@ -623,7 +645,7 @@ export function SettingsBackupModal({
                               </p>
                             </div>
                           ) : (
-                            <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                            <p className="mt-0.5 text-[11px] text-[var(--sem-muted)]">
                               내 드라이브 숨김 폴더(appDataFolder)에만 저장 · 변경 후 3초 자동 병합
                             </p>
                           )}
@@ -635,7 +657,7 @@ export function SettingsBackupModal({
                           type="button"
                           onClick={() => void onConnectDrive()}
                           disabled={driveSync.status === "connecting"}
-                          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-60"
+                          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[var(--sem-accent)] px-3 py-1.5 text-xs font-semibold text-[var(--sem-accent-fg)] transition-opacity hover:opacity-90 disabled:opacity-60"
                         >
                           {driveSync.status === "connecting" ? (
                             <RefreshCw className="h-3 w-3 animate-spin" />
@@ -648,13 +670,13 @@ export function SettingsBackupModal({
                     </div>
 
                     {driveSync.errorMessage && (
-                      <p className="mt-2 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                      <p className="mt-2 text-[11px] font-medium text-[var(--sem-exp)]">
                         {driveSync.errorMessage}
                       </p>
                     )}
 
                     {driveSync.configured && driveSync.connected && (
-                      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-200/70 pt-2.5 dark:border-slate-700/60">
+                      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--sem-border)] pt-2.5">
                         {driveSync.status === "token-expired" ? (
                           <button
                             type="button"
@@ -669,7 +691,7 @@ export function SettingsBackupModal({
                             type="button"
                             onClick={() => void onSyncNow()}
                             disabled={driveSync.status === "syncing"}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--sem-accent)] px-3 py-1.5 text-xs font-semibold text-[var(--sem-accent-fg)] hover:opacity-90 disabled:opacity-60"
                           >
                             <RefreshCw
                               className={`h-3 w-3 ${
@@ -684,7 +706,7 @@ export function SettingsBackupModal({
                         <button
                           type="button"
                           onClick={() => void onDisconnectDrive()}
-                          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-200/70 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[var(--sem-muted)] hover:bg-[var(--sem-sub)] hover:text-[var(--sem-text)]"
                         >
                           <Unlink className="h-3 w-3" />
                           연결 해제
@@ -696,53 +718,61 @@ export function SettingsBackupModal({
               </div>
 
               {/* 3. Export & Import */}
-              <div className="rounded-xl border border-slate-200/80 p-4 dark:border-slate-800">
-                <h4 className="mb-3 text-xs font-bold text-slate-700 dark:text-slate-200">
+              <div className="rounded-xl border border-[var(--sem-border)] p-4">
+                <h4 className="mb-3 text-xs font-bold text-[var(--sem-text)]">
                   백업 및 복원
                 </h4>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <button
                     type="button"
                     onClick={() => void handleDownloadJson()}
-                    className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                    className="flex items-center justify-center gap-2 rounded-xl border border-[var(--sem-border)] bg-[var(--sem-bg)] px-3 py-2.5 text-xs font-semibold text-[var(--sem-text)] transition-colors hover:bg-[var(--sem-sub)]"
                   >
-                    <Download className="h-3.5 w-3.5 text-blue-500" />
+                    <Download className="h-3.5 w-3.5 text-[var(--sem-accent-text)]" />
                     JSON 백업 다운로드
                   </button>
                   <button
                     type="button"
                     onClick={handleDownloadCsv}
-                    className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                    className="flex items-center justify-center gap-2 rounded-xl border border-[var(--sem-border)] bg-[var(--sem-bg)] px-3 py-2.5 text-xs font-semibold text-[var(--sem-text)] transition-colors hover:bg-[var(--sem-sub)]"
                   >
-                    <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-500" />
+                    <FileSpreadsheet className="h-3.5 w-3.5 text-[var(--sem-inc)]" />
                     CSV 엑셀 내보내기
                   </button>
                 </div>
 
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 p-2.5 dark:bg-[#0C1019]">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[var(--sem-bg)] p-2.5">
                   <div className="flex items-center gap-2 text-xs">
-                    <span className="font-semibold text-slate-600 dark:text-slate-400">
+                    <span className="font-semibold text-[var(--sem-muted)]">
                       복원 방식:
                     </span>
                     <button
                       type="button"
                       onClick={() => setImportMode("merge")}
-                      className={`rounded-md px-2 py-0.5 font-semibold ${
+                      className="rounded-md px-2 py-0.5 font-semibold"
+                      style={
                         importMode === "merge"
-                          ? "bg-blue-600 text-white"
-                          : "text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800"
-                      }`}
+                          ? {
+                              backgroundColor: "var(--sem-accent)",
+                              color: "var(--sem-accent-fg)",
+                            }
+                          : { color: "var(--sem-muted)" }
+                      }
                     >
                       병합
                     </button>
                     <button
                       type="button"
                       onClick={() => setImportMode("replace")}
-                      className={`rounded-md px-2 py-0.5 font-semibold ${
+                      className="rounded-md px-2 py-0.5 font-semibold"
+                      style={
                         importMode === "replace"
-                          ? "bg-blue-600 text-white"
-                          : "text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800"
-                      }`}
+                          ? {
+                              backgroundColor: "var(--sem-accent)",
+                              color: "var(--sem-accent-fg)",
+                            }
+                          : { color: "var(--sem-muted)" }
+                      }
                     >
                       덮어쓰기
                     </button>
@@ -750,7 +780,7 @@ export function SettingsBackupModal({
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--sem-sel-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--sem-sel-fg)] hover:opacity-90"
                   >
                     <Upload className="h-3.5 w-3.5" />
                     JSON 불러오기
@@ -765,21 +795,21 @@ export function SettingsBackupModal({
                 </div>
 
                 {errorMsg && (
-                  <p className="mt-2 text-xs font-medium text-rose-500">
+                  <p className="mt-2 text-xs font-medium text-[var(--sem-exp)]">
                     {errorMsg}
                   </p>
                 )}
               </div>
 
               {/* 4. Demo / Reset */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-4 dark:border-slate-800">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--sem-border)] pt-4">
                 <button
                   type="button"
                   onClick={async () => {
                     await onLoadSamples();
                     onClose();
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                  className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-[var(--sem-muted)] hover:bg-[var(--sem-sub)] hover:text-[var(--sem-text)]"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   샘플 데이터 채우기
@@ -801,7 +831,7 @@ export function SettingsBackupModal({
                     <button
                       type="button"
                       onClick={() => setConfirmClear(false)}
-                      className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                      className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[var(--sem-muted)] hover:bg-[var(--sem-sub)]"
                     >
                       취소
                     </button>
@@ -810,7 +840,7 @@ export function SettingsBackupModal({
                   <button
                     type="button"
                     onClick={() => setConfirmClear(true)}
-                    className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-500/10 dark:text-rose-400"
+                    className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-[var(--sem-exp)] hover:bg-[var(--sem-exp-bg)]"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     전체 초기화
@@ -821,12 +851,12 @@ export function SettingsBackupModal({
           ) : activeTab === "recurring" ? (
             /* RECURRING RULES TAB */
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-[#0C1019]">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--sem-border)] bg-[var(--sem-bg)] p-3.5">
                 <div className="space-y-0.5 text-xs">
-                  <p className="font-bold text-slate-900 dark:text-white">
+                  <p className="font-bold text-[var(--sem-text)]">
                     월 고정비 · 구독 자동 반복
                   </p>
-                  <p className="font-mono-num text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="font-mono-num text-[11px] text-[var(--sem-muted)]">
                     고정 지출 {formatKRW(recurringTotals.expense)}
                     {recurringTotals.income > 0
                       ? ` · 고정 수입 +${formatKRW(recurringTotals.income)}`
@@ -836,7 +866,7 @@ export function SettingsBackupModal({
                 <button
                   type="button"
                   onClick={() => setShowAddRuleForm((prev) => !prev)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+                  className="inline-flex items-center gap-1 rounded-lg bg-[var(--sem-accent)] px-3 py-1.5 text-xs font-semibold text-[var(--sem-accent-fg)] hover:opacity-90"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   고정 항목 추가
@@ -846,10 +876,10 @@ export function SettingsBackupModal({
               {showAddRuleForm && (
                 <form
                   onSubmit={handleCreateRule}
-                  className="space-y-3 rounded-xl border border-blue-500/35 bg-blue-500/6 p-3.5 dark:bg-blue-500/10"
+                  className="space-y-3 rounded-xl border border-[var(--sem-border-strong)] bg-[var(--sem-bg)] p-3.5"
                 >
                   <div className="flex items-center justify-between">
-                    <div className="inline-flex rounded-lg bg-white/90 p-0.5 text-xs dark:bg-slate-900">
+                    <div className="inline-flex rounded-lg bg-[var(--sem-sub)] p-0.5 text-xs">
                       <button
                         type="button"
                         onClick={() => {
@@ -862,11 +892,15 @@ export function SettingsBackupModal({
                             first?.id ?? getDefaultCategory("expense")
                           );
                         }}
-                        className={`rounded-md px-2.5 py-1 font-semibold ${
+                        className="rounded-md px-2.5 py-1 font-semibold"
+                        style={
                           ruleType === "expense"
-                            ? "bg-rose-500/15 text-rose-600 dark:text-rose-400"
-                            : "text-slate-500"
-                        }`}
+                            ? {
+                                backgroundColor: "var(--sem-card)",
+                                color: "var(--sem-exp)",
+                              }
+                            : { color: "var(--sem-muted)" }
+                        }
                       >
                         고정 지출
                       </button>
@@ -882,11 +916,15 @@ export function SettingsBackupModal({
                             first?.id ?? getDefaultCategory("income")
                           );
                         }}
-                        className={`rounded-md px-2.5 py-1 font-semibold ${
+                        className="rounded-md px-2.5 py-1 font-semibold"
+                        style={
                           ruleType === "income"
-                            ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                            : "text-slate-500"
-                        }`}
+                            ? {
+                                backgroundColor: "var(--sem-card)",
+                                color: "var(--sem-inc)",
+                              }
+                            : { color: "var(--sem-muted)" }
+                        }
                       >
                         고정 수입
                       </button>
@@ -894,7 +932,7 @@ export function SettingsBackupModal({
                     <button
                       type="button"
                       onClick={() => setShowAddRuleForm(false)}
-                      className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                      className="text-[var(--sem-muted)] hover:text-[var(--sem-text)]"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -907,7 +945,7 @@ export function SettingsBackupModal({
                       value={ruleMemo}
                       onChange={(e) => setRuleMemo(e.target.value)}
                       placeholder="항목명 (예: 유튜브 프리미엄, 기후동행카드)"
-                      className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-[#0B0F18] dark:text-white"
+                      className="h-9 rounded-lg border border-[var(--sem-border)] bg-[var(--sem-card)] px-3 text-xs font-medium text-[var(--sem-text)] focus:border-[var(--sem-accent)] focus:outline-none"
                       autoFocus
                     />
                     <div className="flex gap-2">
@@ -918,19 +956,23 @@ export function SettingsBackupModal({
                         value={ruleAmount}
                         onChange={(e) => setRuleAmount(e.target.value)}
                         placeholder="금액 (원)"
-                        className="font-mono-num h-9 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-[#0B0F18] dark:text-white"
+                        className="font-mono-num h-9 flex-1 rounded-lg border border-[var(--sem-border)] bg-[var(--sem-card)] px-3 text-xs font-bold text-[var(--sem-text)] focus:border-[var(--sem-accent)] focus:outline-none"
                       />
-                      <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-[#0B0F18]">
-                        <span className="text-[11px] text-slate-400">매월</span>
+                      <div className="flex items-center gap-1 rounded-lg border border-[var(--sem-border)] bg-[var(--sem-card)] px-2 text-xs">
+                        <span className="text-[11px] text-[var(--sem-muted)]">
+                          매월
+                        </span>
                         <input
                           type="number"
                           min={1}
                           max={31}
                           value={ruleDay}
                           onChange={(e) => setRuleDay(e.target.value)}
-                          className="font-mono-num w-9 bg-transparent text-center font-bold text-slate-900 focus:outline-none dark:text-white"
+                          className="font-mono-num w-9 bg-transparent text-center font-bold text-[var(--sem-text)] focus:outline-none"
                         />
-                        <span className="text-[11px] text-slate-400">일</span>
+                        <span className="text-[11px] text-[var(--sem-muted)]">
+                          일
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -941,11 +983,18 @@ export function SettingsBackupModal({
                         key={cat.id}
                         type="button"
                         onClick={() => setRuleCategory(cat.id)}
-                        className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold ${
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold"
+                        style={
                           ruleCategory === cat.id
-                            ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
-                            : "bg-white text-slate-600 dark:bg-slate-800 dark:text-slate-300"
-                        }`}
+                            ? {
+                                backgroundColor: "var(--sem-sel-bg)",
+                                color: "var(--sem-sel-fg)",
+                              }
+                            : {
+                                backgroundColor: "var(--sem-sub)",
+                                color: "var(--sem-text)",
+                              }
+                        }
                       >
                         <span
                           className="h-1.5 w-1.5 rounded-full"
@@ -957,18 +1006,18 @@ export function SettingsBackupModal({
                   </div>
 
                   <div className="flex items-center justify-between pt-1">
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-[var(--sem-muted)]">
                       <input
                         type="checkbox"
                         checked={ruleApplyNow}
                         onChange={(e) => setRuleApplyNow(e.target.checked)}
-                        className="rounded border-slate-300 text-blue-600"
+                        className="rounded border-[var(--sem-border)]"
                       />
                       이번 달 내역에 즉시 반영
                     </label>
                     <button
                       type="submit"
-                      className="rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+                      className="rounded-lg bg-[var(--sem-accent)] px-3.5 py-1.5 text-xs font-semibold text-[var(--sem-accent-fg)] hover:opacity-90"
                     >
                       등록
                     </button>
@@ -977,11 +1026,11 @@ export function SettingsBackupModal({
               )}
 
               {recurringRules.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-slate-200 px-4 py-10 text-center dark:border-slate-800">
-                  <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                <div className="rounded-xl border border-dashed border-[var(--sem-border)] px-4 py-10 text-center">
+                  <p className="text-xs font-semibold text-[var(--sem-text)]">
                     등록된 고정비·구독이 없습니다
                   </p>
-                  <p className="mt-1 text-[11px] text-slate-400">
+                  <p className="mt-1 text-[11px] text-[var(--sem-muted)]">
                     통신비·정기권·구독료를 등록하면 매월 지정일에 자동 기록되고 남은 예정 고정비가 하루 권장 예산에 반영됩니다.
                   </p>
                 </div>
@@ -996,10 +1045,8 @@ export function SettingsBackupModal({
                     return (
                       <li
                         key={rule.id}
-                        className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 transition-opacity ${
-                          rule.active
-                            ? "border-slate-200/80 bg-slate-50/60 dark:border-slate-800 dark:bg-[#0C1019]"
-                            : "border-slate-200/50 bg-slate-50/30 opacity-55 dark:border-slate-800/50 dark:bg-[#0C1019]/50"
+                        className={`flex items-center justify-between gap-3 rounded-xl border border-[var(--sem-border)] bg-[var(--sem-bg)] px-3.5 py-2.5 transition-opacity ${
+                          rule.active ? "" : "opacity-55"
                         }`}
                       >
                         <div className="min-w-0 flex-1">
@@ -1008,14 +1055,14 @@ export function SettingsBackupModal({
                               className="h-2 w-2 shrink-0 rounded-full"
                               style={{ backgroundColor: cat.color }}
                             />
-                            <span className="truncate text-xs font-bold text-slate-900 dark:text-slate-100">
+                            <span className="truncate text-xs font-bold text-[var(--sem-text)]">
                               {rule.memo}
                             </span>
-                            <span className="font-mono-num rounded bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                            <span className="font-mono-num rounded bg-[var(--sem-sub)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--sem-muted)]">
                               매월 {rule.dayOfMonth}일
                             </span>
                           </div>
-                          <p className="mt-0.5 text-[11px] text-slate-400">
+                          <p className="mt-0.5 text-[11px] text-[var(--sem-muted)]">
                             {cat.label}
                             {rule.lastAppliedMonth
                               ? ` · 최근 반영 ${rule.lastAppliedMonth}`
@@ -1025,11 +1072,13 @@ export function SettingsBackupModal({
 
                         <div className="flex shrink-0 items-center gap-2">
                           <span
-                            className={`font-mono-num text-xs font-bold ${
-                              rule.type === "income"
-                                ? "text-emerald-600 dark:text-emerald-400"
-                                : "text-slate-900 dark:text-white"
-                            }`}
+                            className="font-mono-num text-xs font-bold"
+                            style={{
+                              color:
+                                rule.type === "income"
+                                  ? "var(--sem-inc)"
+                                  : "var(--sem-text)",
+                            }}
                           >
                             {rule.type === "income" ? "+" : "-"}
                             {formatKRW(rule.amount)}
@@ -1037,7 +1086,7 @@ export function SettingsBackupModal({
                           <button
                             type="button"
                             onClick={() => void onApplyRecurringRuleNow(rule.id)}
-                            className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-blue-500/15 hover:text-blue-600 dark:hover:text-blue-400"
+                            className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--sem-muted)] hover:bg-[var(--sem-accent-bg)] hover:text-[var(--sem-accent-text)]"
                             title="선택한 월에 지금 반영"
                             aria-label={`${rule.memo} 지금 반영`}
                           >
@@ -1046,18 +1095,25 @@ export function SettingsBackupModal({
                           <button
                             type="button"
                             onClick={() => void onToggleRecurringRule(rule.id)}
-                            className={`rounded-md px-2 py-1 text-[10px] font-bold ${
+                            className="rounded-md px-2 py-1 text-[10px] font-bold"
+                            style={
                               rule.active
-                                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
-                                : "bg-slate-200 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
-                            }`}
+                                ? {
+                                    backgroundColor: "var(--sem-inc-bg)",
+                                    color: "var(--sem-inc)",
+                                  }
+                                : {
+                                    backgroundColor: "var(--sem-sub)",
+                                    color: "var(--sem-muted)",
+                                  }
+                            }
                           >
                             {rule.active ? "활성" : "중지"}
                           </button>
                           <button
                             type="button"
                             onClick={() => void onDeleteRecurringRule(rule.id)}
-                            className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-400"
+                            className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--sem-muted)] hover:bg-[var(--sem-exp-bg)] hover:text-[var(--sem-exp)]"
                             aria-label={`${rule.memo} 삭제`}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -1074,7 +1130,7 @@ export function SettingsBackupModal({
             <div className="space-y-4">
               {/* Sub-bar: Expense / Income toggle + Add button */}
               <div className="flex items-center justify-between gap-2">
-                <div className="inline-flex rounded-lg border border-slate-200/80 bg-slate-100/70 p-0.5 text-xs dark:border-slate-800 dark:bg-slate-900">
+                <div className="inline-flex rounded-lg border border-[var(--sem-border)] bg-[var(--sem-sub)] p-0.5 text-xs">
                   <button
                     type="button"
                     onClick={() => {
@@ -1082,11 +1138,15 @@ export function SettingsBackupModal({
                       setEditingCatId(null);
                       setConfirmDeleteCatId(null);
                     }}
-                    className={`rounded-md px-3 py-1 font-semibold transition-all ${
+                    className="rounded-md px-3 py-1 font-semibold transition-all"
+                    style={
                       catTypeTab === "expense"
-                        ? "bg-white text-rose-600 shadow-xs dark:bg-slate-800 dark:text-rose-400"
-                        : "text-slate-500 dark:text-slate-400"
-                    }`}
+                        ? {
+                            backgroundColor: "var(--sem-card)",
+                            color: "var(--sem-exp)",
+                          }
+                        : { color: "var(--sem-muted)" }
+                    }
                   >
                     지출
                   </button>
@@ -1097,11 +1157,15 @@ export function SettingsBackupModal({
                       setEditingCatId(null);
                       setConfirmDeleteCatId(null);
                     }}
-                    className={`rounded-md px-3 py-1 font-semibold transition-all ${
+                    className="rounded-md px-3 py-1 font-semibold transition-all"
+                    style={
                       catTypeTab === "income"
-                        ? "bg-white text-emerald-600 shadow-xs dark:bg-slate-800 dark:text-emerald-400"
-                        : "text-slate-500 dark:text-slate-400"
-                    }`}
+                        ? {
+                            backgroundColor: "var(--sem-card)",
+                            color: "var(--sem-inc)",
+                          }
+                        : { color: "var(--sem-muted)" }
+                    }
                   >
                     수입
                   </button>
@@ -1113,7 +1177,7 @@ export function SettingsBackupModal({
                     setShowAddForm((prev) => !prev);
                     setEditingCatId(null);
                   }}
-                  className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+                  className="inline-flex items-center gap-1 rounded-lg bg-[var(--sem-accent)] px-3 py-1.5 text-xs font-semibold text-[var(--sem-accent-fg)] hover:opacity-90"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   새 카테고리
@@ -1124,16 +1188,16 @@ export function SettingsBackupModal({
               {showAddForm && (
                 <form
                   onSubmit={handleCreateCategory}
-                  className="space-y-3 rounded-xl border border-blue-500/35 bg-blue-500/6 p-3.5 dark:bg-blue-500/10"
+                  className="space-y-3 rounded-xl border border-[var(--sem-border-strong)] bg-[var(--sem-bg)] p-3.5"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-blue-700 dark:text-blue-300">
+                    <span className="text-xs font-bold text-[var(--sem-text)]">
                       새 {catTypeTab === "expense" ? "지출" : "수입"} 카테고리 추가
                     </span>
                     <button
                       type="button"
                       onClick={() => setShowAddForm(false)}
-                      className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                      className="text-[var(--sem-muted)] hover:text-[var(--sem-text)]"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -1145,7 +1209,7 @@ export function SettingsBackupModal({
                     value={newLabel}
                     onChange={(e) => setNewLabel(e.target.value)}
                     placeholder="카테고리 이름 (예: 반려동물, 자기계발)"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-[#0B0F18] dark:text-white"
+                    className="h-9 w-full rounded-lg border border-[var(--sem-border)] bg-[var(--sem-card)] px-3 text-xs font-medium text-[var(--sem-text)] focus:border-[var(--sem-accent)] focus:outline-none"
                     autoFocus
                   />
 
@@ -1153,8 +1217,8 @@ export function SettingsBackupModal({
                     type="text"
                     value={newKeywords}
                     onChange={(e) => setNewKeywords(e.target.value)}
-                    placeholder="3초 입력 자동 매칭 키워드 (쉼표 구분, 예: 사료, 간식, 병원)"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-[#0B0F18] dark:text-white"
+                    placeholder="자동 매칭 키워드 (쉼표 구분, 예: 사료, 간식, 병원)"
+                    className="h-9 w-full rounded-lg border border-[var(--sem-border)] bg-[var(--sem-card)] px-3 text-xs text-[var(--sem-text)] focus:border-[var(--sem-accent)] focus:outline-none"
                   />
 
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1167,7 +1231,7 @@ export function SettingsBackupModal({
                           style={{ backgroundColor: hex }}
                           className={`flex h-6 w-6 items-center justify-center rounded-full transition-transform ${
                             newColor === hex
-                              ? "scale-110 ring-2 ring-slate-900 ring-offset-2 dark:ring-white dark:ring-offset-[#121826]"
+                              ? "scale-110 ring-2 ring-[var(--sem-text)] ring-offset-2 ring-offset-[var(--sem-bg)]"
                               : "opacity-80 hover:opacity-100"
                           }`}
                           aria-label={`색상 ${hex}`}
@@ -1180,7 +1244,7 @@ export function SettingsBackupModal({
                     </div>
                     <button
                       type="submit"
-                      className="rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+                      className="rounded-lg bg-[var(--sem-accent)] px-3.5 py-1.5 text-xs font-semibold text-[var(--sem-accent-fg)] hover:opacity-90"
                     >
                       추가
                     </button>
@@ -1199,7 +1263,7 @@ export function SettingsBackupModal({
                     return (
                       <li
                         key={cat.id}
-                        className="rounded-xl border border-blue-500/40 bg-slate-50 p-3 dark:bg-[#0C1019]"
+                        className="rounded-xl border border-[var(--sem-accent)] bg-[var(--sem-bg)] p-3"
                       >
                         <form
                           onSubmit={handleSaveCategoryEdit}
@@ -1210,7 +1274,7 @@ export function SettingsBackupModal({
                             required
                             value={editLabel}
                             onChange={(e) => setEditLabel(e.target.value)}
-                            className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                            className="h-9 w-full rounded-lg border border-[var(--sem-border)] bg-[var(--sem-card)] px-3 text-xs font-semibold text-[var(--sem-text)] focus:border-[var(--sem-accent)] focus:outline-none"
                             autoFocus
                           />
                           <input
@@ -1218,7 +1282,7 @@ export function SettingsBackupModal({
                             value={editKeywords}
                             onChange={(e) => setEditKeywords(e.target.value)}
                             placeholder="자동 분류 키워드 (쉼표로 구분)"
-                            className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                            className="h-9 w-full rounded-lg border border-[var(--sem-border)] bg-[var(--sem-card)] px-3 text-xs text-[var(--sem-text)] focus:border-[var(--sem-accent)] focus:outline-none"
                           />
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex flex-wrap gap-1.5">
@@ -1230,7 +1294,7 @@ export function SettingsBackupModal({
                                   style={{ backgroundColor: hex }}
                                   className={`flex h-5 w-5 items-center justify-center rounded-full ${
                                     editColor === hex
-                                      ? "scale-110 ring-2 ring-slate-900 ring-offset-1 dark:ring-white dark:ring-offset-[#0C1019]"
+                                      ? "scale-110 ring-2 ring-[var(--sem-text)] ring-offset-1 ring-offset-[var(--sem-bg)]"
                                       : "opacity-75 hover:opacity-100"
                                   }`}
                                 >
@@ -1247,13 +1311,13 @@ export function SettingsBackupModal({
                               <button
                                 type="button"
                                 onClick={() => setEditingCatId(null)}
-                                className="rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800"
+                                className="rounded-lg px-2.5 py-1 text-xs font-semibold text-[var(--sem-muted)] hover:bg-[var(--sem-sub)]"
                               >
                                 취소
                               </button>
                               <button
                                 type="submit"
-                                className="rounded-lg bg-blue-600 px-3 py-1 text-xs font-semibold text-white hover:bg-blue-700"
+                                className="rounded-lg bg-[var(--sem-accent)] px-3 py-1 text-xs font-semibold text-[var(--sem-accent-fg)] hover:opacity-90"
                               >
                                 저장
                               </button>
@@ -1267,7 +1331,7 @@ export function SettingsBackupModal({
                   return (
                     <li
                       key={cat.id}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/60 px-3.5 py-2.5 dark:border-slate-800 dark:bg-[#0C1019]"
+                      className="flex items-center justify-between gap-3 rounded-xl border border-[var(--sem-border)] bg-[var(--sem-bg)] px-3.5 py-2.5"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
@@ -1275,22 +1339,22 @@ export function SettingsBackupModal({
                             className="h-2.5 w-2.5 shrink-0 rounded-full"
                             style={{ backgroundColor: cat.color }}
                           />
-                          <span className="truncate text-xs font-bold text-slate-900 dark:text-slate-100">
+                          <span className="truncate text-xs font-bold text-[var(--sem-text)]">
                             {cat.label}
                           </span>
                           {cat.isSystemFallback && (
-                            <span className="rounded bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                            <span className="rounded bg-[var(--sem-sub)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--sem-muted)]">
                               기본
                             </span>
                           )}
                           {count > 0 && (
-                            <span className="font-mono-num text-[11px] text-slate-400">
+                            <span className="font-mono-num text-[11px] text-[var(--sem-muted)]">
                               {count}건
                             </span>
                           )}
                         </div>
                         {cat.keywords.length > 0 && (
-                          <p className="mt-0.5 truncate text-[11px] text-slate-400 dark:text-slate-500">
+                          <p className="mt-0.5 truncate text-[11px] text-[var(--sem-muted)]">
                             {cat.keywords.slice(0, 6).join(", ")}
                             {cat.keywords.length > 6
                               ? ` +${cat.keywords.length - 6}`
@@ -1319,7 +1383,7 @@ export function SettingsBackupModal({
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteCatId(null)}
-                            className="rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800"
+                            className="rounded-lg px-2 py-1 text-[11px] font-semibold text-[var(--sem-muted)] hover:bg-[var(--sem-sub)]"
                           >
                             취소
                           </button>
@@ -1329,7 +1393,7 @@ export function SettingsBackupModal({
                           <button
                             type="button"
                             onClick={() => startEditCategory(cat)}
-                            className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                            className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--sem-muted)] hover:bg-[var(--sem-sub)] hover:text-[var(--sem-text)]"
                             aria-label={`${cat.label} 수정`}
                           >
                             <Pencil className="h-3.5 w-3.5" />
@@ -1338,7 +1402,7 @@ export function SettingsBackupModal({
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteCatId(cat.id)}
-                              className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-400"
+                              className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--sem-muted)] hover:bg-[var(--sem-exp-bg)] hover:text-[var(--sem-exp)]"
                               aria-label={`${cat.label} 삭제`}
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -1351,12 +1415,12 @@ export function SettingsBackupModal({
                 })}
               </ul>
 
-              <div className="flex items-center justify-between border-t border-slate-200/80 pt-3 text-[11px] text-slate-400 dark:border-slate-800">
-                <span>키워드를 추가하면 3초 입력 시 자동 분류됩니다.</span>
+              <div className="flex items-center justify-between border-t border-[var(--sem-border)] pt-3 text-[11px] text-[var(--sem-muted)]">
+                <span>키워드를 추가하면 빠른 입력 시 자동 분류됩니다.</span>
                 <button
                   type="button"
                   onClick={() => void onResetCategories()}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 font-semibold text-[var(--sem-muted)] hover:bg-[var(--sem-sub)] hover:text-[var(--sem-text)]"
                 >
                   <RotateCcw className="h-3 w-3" />
                   기본값 복원
