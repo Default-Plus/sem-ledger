@@ -8,13 +8,17 @@ import type {
 } from "@/types/ledger";
 import {
   clearAccessToken,
+  disconnectServerSession,
   downloadSyncSnapshot,
   DriveAuthError,
   fetchDriveUserEmail,
   findSyncFileId,
   getCachedAccessToken,
+  getDetectedOAuthMode,
   isDriveConfigured,
+  refreshServerAccessToken,
   requestDriveAccessToken,
+  startServerOAuthRedirect,
   uploadSyncSnapshot,
 } from "@/lib/sync/googleDrive";
 import { mergeSyncSnapshots } from "@/lib/sync/merge";
@@ -32,6 +36,21 @@ interface UseDriveSyncOptions {
 
 const DEBOUNCE_MS = 3_000;
 const VISIBILITY_COOLDOWN_MS = 25_000;
+
+function mapOAuthErrorReason(reason: string | null): string {
+  switch (reason) {
+    case "cancelled":
+      return "Google 로그인이 취소되었습니다.";
+    case "invalid_state":
+      return "보안 상태 검증에 실패했습니다. 다시 연결해 주세요.";
+    case "missing_refresh_token":
+      return "자동 갱신 토큰을 받지 못했습니다. 다시 연결해 주세요.";
+    case "not_configured":
+      return "서버 OAuth 설정(GOOGLE_CLIENT_SECRET)이 필요합니다.";
+    default:
+      return "Google Drive 연결 중 오류가 발생했습니다.";
+  }
+}
 
 export function useDriveSync({
   adapter,
@@ -56,7 +75,11 @@ export function useDriveSync({
   const mountedRef = useRef(false);
 
   const performSyncWithToken = useCallback(
-    async (token: string, silent: boolean): Promise<boolean> => {
+    async (
+      token: string,
+      silent: boolean,
+      allowSilentRetry = true
+    ): Promise<boolean> => {
       if (syncingRef.current) return false;
       syncingRef.current = true;
 
@@ -130,6 +153,22 @@ export function useDriveSync({
         return true;
       } catch (err) {
         if (err instanceof DriveAuthError) {
+          // Transparently retry once with server Refresh Token before giving up
+          if (allowSilentRetry && navigator.onLine) {
+            syncingRef.current = false;
+            const refreshed = await refreshServerAccessToken();
+            if (refreshed.authenticated && refreshed.accessToken) {
+              if (refreshed.email) {
+                await adapter.setMeta("driveUserEmail", refreshed.email);
+                setState((prev) => ({
+                  ...prev,
+                  userEmail: refreshed.email ?? prev.userEmail,
+                }));
+              }
+              return performSyncWithToken(refreshed.accessToken, silent, false);
+            }
+          }
+
           setState((prev) => ({
             ...prev,
             status: "token-expired",
@@ -157,12 +196,55 @@ export function useDriveSync({
     [adapter, buildLocalSnapshot, applySyncedSnapshot, onToast]
   );
 
-  // Restore saved connection state on mount
+  // Obtain a valid access token silently (local cache -> server HttpOnly refresh cookie)
+  const acquireSilentToken = useCallback(async (): Promise<{
+    token: string | null;
+    email: string | null;
+    networkError?: boolean;
+  }> => {
+    const cached = getCachedAccessToken();
+    if (cached) {
+      return { token: cached, email: null };
+    }
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      return { token: null, email: null, networkError: true };
+    }
+    const refreshed = await refreshServerAccessToken();
+    if (refreshed.authenticated && refreshed.accessToken) {
+      if (refreshed.email) {
+        await adapter.setMeta("driveUserEmail", refreshed.email);
+      }
+      return { token: refreshed.accessToken, email: refreshed.email };
+    }
+    return {
+      token: null,
+      email: null,
+      networkError: refreshed.networkError,
+    };
+  }, [adapter]);
+
+  // Restore saved connection state on mount & handle OAuth redirect callback
   useEffect(() => {
     if (!configured) return;
     let active = true;
 
     const init = async () => {
+      // Check OAuth callback query parameters (?drive_auth=success|error)
+      let authCallbackStatus: string | null = null;
+      let authCallbackReason: string | null = null;
+      if (typeof window !== "undefined") {
+        const params = new URLSearchParams(window.location.search);
+        authCallbackStatus = params.get("drive_auth");
+        authCallbackReason = params.get("reason");
+        if (authCallbackStatus) {
+          params.delete("drive_auth");
+          params.delete("reason");
+          const nextSearch = params.toString();
+          const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`;
+          window.history.replaceState(null, "", nextUrl);
+        }
+      }
+
       const [connected, email, lastSynced, savedFileId] = await Promise.all([
         adapter.getMeta<boolean>("driveConnected"),
         adapter.getMeta<string>("driveUserEmail"),
@@ -175,7 +257,86 @@ export function useDriveSync({
       fileIdRef.current = savedFileId ?? null;
       lastSyncRef.current = lastSynced ?? 0;
 
+      if (authCallbackStatus === "error") {
+        const msg = mapOAuthErrorReason(authCallbackReason);
+        onToast(msg);
+        setState({
+          configured: true,
+          connected: Boolean(connected),
+          status: connected ? "token-expired" : "disconnected",
+          userEmail: email ?? null,
+          lastSyncedAt: lastSynced ?? null,
+          errorMessage: msg,
+        });
+        return;
+      }
+
+      if (authCallbackStatus === "success") {
+        setState({
+          configured: true,
+          connected: true,
+          status: "syncing",
+          userEmail: email ?? null,
+          lastSyncedAt: lastSynced ?? null,
+          errorMessage: null,
+        });
+
+        const refreshed = await refreshServerAccessToken();
+        if (!active) return;
+
+        if (refreshed.authenticated && refreshed.accessToken) {
+          const resolvedEmail =
+            refreshed.email ??
+            (await fetchDriveUserEmail(refreshed.accessToken)) ??
+            email ??
+            null;
+          await Promise.all([
+            adapter.setMeta("driveConnected", true),
+            adapter.setMeta("driveUserEmail", resolvedEmail),
+          ]);
+          if (!active) return;
+          setState((prev) => ({
+            ...prev,
+            connected: true,
+            userEmail: resolvedEmail,
+            errorMessage: null,
+          }));
+          void performSyncWithToken(refreshed.accessToken, false);
+        } else {
+          setState((prev) => ({
+            ...prev,
+            connected: Boolean(connected),
+            status: connected ? "token-expired" : "disconnected",
+            errorMessage: "토큰 갱신에 실패했습니다. 다시 연결해 주세요.",
+          }));
+        }
+        return;
+      }
+
+      // Probe server refresh session (also detects whether server OAuth mode is enabled)
+      const cachedToken = getCachedAccessToken();
       if (!connected) {
+        // Even if IndexedDB was cleared, an existing HttpOnly refresh cookie can seamlessly restore sync
+        const probe = await refreshServerAccessToken();
+        if (!active) return;
+        if (probe.authenticated && probe.accessToken) {
+          await Promise.all([
+            adapter.setMeta("driveConnected", true),
+            adapter.setMeta("driveUserEmail", probe.email ?? null),
+          ]);
+          if (!active) return;
+          setState({
+            configured: true,
+            connected: true,
+            status: "synced",
+            userEmail: probe.email ?? null,
+            lastSyncedAt: lastSynced ?? null,
+            errorMessage: null,
+          });
+          void performSyncWithToken(probe.accessToken, true);
+          return;
+        }
+
         setState({
           configured: true,
           connected: false,
@@ -187,8 +348,9 @@ export function useDriveSync({
         return;
       }
 
-      const token = getCachedAccessToken();
-      if (token) {
+      if (cachedToken) {
+        // Also detect server mode in background without blocking initial sync
+        void refreshServerAccessToken();
         setState({
           configured: true,
           connected: true,
@@ -197,7 +359,38 @@ export function useDriveSync({
           lastSyncedAt: lastSynced ?? null,
           errorMessage: null,
         });
-        void performSyncWithToken(token, true);
+        void performSyncWithToken(cachedToken, true);
+        return;
+      }
+
+      // Token missing/expired in browser cache -> silently refresh via HttpOnly Refresh Token cookie!
+      const refreshed = await refreshServerAccessToken();
+      if (!active) return;
+
+      if (refreshed.authenticated && refreshed.accessToken) {
+        const resolvedEmail = refreshed.email ?? email ?? null;
+        if (resolvedEmail && resolvedEmail !== email) {
+          await adapter.setMeta("driveUserEmail", resolvedEmail);
+        }
+        setState({
+          configured: true,
+          connected: true,
+          status: "synced",
+          userEmail: resolvedEmail,
+          lastSyncedAt: lastSynced ?? null,
+          errorMessage: null,
+        });
+        void performSyncWithToken(refreshed.accessToken, true);
+      } else if (refreshed.networkError) {
+        // Offline launch: keep connected state calmly without flashing expired warning
+        setState({
+          configured: true,
+          connected: true,
+          status: "synced",
+          userEmail: email ?? null,
+          lastSyncedAt: lastSynced ?? null,
+          errorMessage: null,
+        });
       } else {
         setState({
           configured: true,
@@ -214,7 +407,7 @@ export function useDriveSync({
     return () => {
       active = false;
     };
-  }, [configured, adapter, performSyncWithToken]);
+  }, [configured, adapter, performSyncWithToken, onToast]);
 
   const connect = useCallback(async () => {
     if (!configured) {
@@ -228,9 +421,42 @@ export function useDriveSync({
       errorMessage: null,
     }));
 
+    // Determine whether server Refresh Token OAuth is configured
+    let oauthMode = getDetectedOAuthMode();
+    if (!oauthMode) {
+      const probe = await refreshServerAccessToken();
+      oauthMode = probe.mode;
+      if (probe.authenticated && probe.accessToken) {
+        const resolvedEmail =
+          probe.email ??
+          (await fetchDriveUserEmail(probe.accessToken)) ??
+          state.userEmail ??
+          null;
+        await Promise.all([
+          adapter.setMeta("driveConnected", true),
+          adapter.setMeta("driveUserEmail", resolvedEmail),
+        ]);
+        setState((prev) => ({
+          ...prev,
+          connected: true,
+          userEmail: resolvedEmail,
+          errorMessage: null,
+        }));
+        await performSyncWithToken(probe.accessToken, false);
+        return;
+      }
+    }
+
+    if (oauthMode === "server") {
+      // Full OAuth 2.0 Authorization Code flow -> stores Refresh Token in encrypted HttpOnly cookie
+      startServerOAuthRedirect(state.userEmail);
+      return;
+    }
+
+    // Graceful fallback: Client-only GIS flow (when GOOGLE_CLIENT_SECRET is not configured yet)
     try {
       const promptMode = state.connected ? "" : "select_account";
-      const token = await requestDriveAccessToken(promptMode);
+      const token = await requestDriveAccessToken(promptMode, state.userEmail);
       const email =
         (await fetchDriveUserEmail(token)) ?? state.userEmail ?? null;
 
@@ -258,20 +484,31 @@ export function useDriveSync({
         errorMessage: msg,
       }));
     }
-  }, [configured, state.connected, state.userEmail, adapter, performSyncWithToken, onToast]);
+  }, [
+    configured,
+    state.connected,
+    state.userEmail,
+    adapter,
+    performSyncWithToken,
+    onToast,
+  ]);
 
   const syncNow = useCallback(async () => {
     if (!configured) return;
-    const token = getCachedAccessToken();
+    const { token, email } = await acquireSilentToken();
     if (!token) {
       await connect();
       return;
     }
+    if (email) {
+      setState((prev) => ({ ...prev, userEmail: email }));
+    }
     await performSyncWithToken(token, false);
-  }, [configured, connect, performSyncWithToken]);
+  }, [configured, acquireSilentToken, connect, performSyncWithToken]);
 
   const disconnect = useCallback(async () => {
-    clearAccessToken();
+    clearAccessToken(getDetectedOAuthMode() !== "server");
+    await disconnectServerSession();
     fileIdRef.current = null;
     await Promise.all([
       adapter.setMeta("driveConnected", false),
@@ -286,48 +523,59 @@ export function useDriveSync({
       lastSyncedAt: null,
       errorMessage: null,
     });
-    onToast("Google Drive 연결을 해제했습니다. 로컬 데이터는 안전하게 유지됩니다.");
+    onToast(
+      "Google Drive 연결을 해제했습니다. 로컬 데이터는 안전하게 유지됩니다."
+    );
   }, [adapter, configured, onToast]);
 
-  // Debounced auto-sync (3s) after local edits
+  // Debounced auto-sync (3s) after local edits (with silent Refresh Token renewal!)
   useEffect(() => {
     if (!mountedRef.current || localMutationTick === 0) return;
     if (!state.connected) return;
-    const token = getCachedAccessToken();
-    if (!token) {
-      setState((prev) =>
-        prev.connected && prev.status !== "token-expired"
-          ? { ...prev, status: "token-expired" }
-          : prev
-      );
-      return;
-    }
 
     const timer = window.setTimeout(() => {
-      const freshToken = getCachedAccessToken();
-      if (freshToken && navigator.onLine) {
-        void performSyncWithToken(freshToken, true);
-      }
+      if (!navigator.onLine) return;
+      void (async () => {
+        const { token, email, networkError } = await acquireSilentToken();
+        if (token) {
+          if (email) {
+            setState((prev) => ({ ...prev, userEmail: email }));
+          }
+          await performSyncWithToken(token, true);
+        } else if (!networkError) {
+          setState((prev) =>
+            prev.connected && prev.status !== "token-expired"
+              ? { ...prev, status: "token-expired" }
+              : prev
+          );
+        }
+      })();
     }, DEBOUNCE_MS);
 
     return () => window.clearTimeout(timer);
-  }, [localMutationTick, state.connected, performSyncWithToken]);
+  }, [localMutationTick, state.connected, acquireSilentToken, performSyncWithToken]);
 
-  // Auto-pull when returning to tab or coming back online
+  // Auto-pull when returning to tab or coming back online (with silent Refresh Token renewal!)
   useEffect(() => {
     if (!state.connected) return;
 
     const handleResume = () => {
       if (document.visibilityState === "hidden" || !navigator.onLine) return;
       if (Date.now() - lastSyncRef.current < VISIBILITY_COOLDOWN_MS) return;
-      const token = getCachedAccessToken();
-      if (token) {
-        void performSyncWithToken(token, true);
-      } else {
-        setState((prev) =>
-          prev.connected ? { ...prev, status: "token-expired" } : prev
-        );
-      }
+
+      void (async () => {
+        const { token, email, networkError } = await acquireSilentToken();
+        if (token) {
+          if (email) {
+            setState((prev) => ({ ...prev, userEmail: email }));
+          }
+          await performSyncWithToken(token, true);
+        } else if (!networkError) {
+          setState((prev) =>
+            prev.connected ? { ...prev, status: "token-expired" } : prev
+          );
+        }
+      })();
     };
 
     document.addEventListener("visibilitychange", handleResume);
@@ -336,7 +584,7 @@ export function useDriveSync({
       document.removeEventListener("visibilitychange", handleResume);
       window.removeEventListener("online", handleResume);
     };
-  }, [state.connected, performSyncWithToken]);
+  }, [state.connected, acquireSilentToken, performSyncWithToken]);
 
   return {
     state,

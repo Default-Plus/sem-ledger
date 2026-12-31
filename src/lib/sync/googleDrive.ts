@@ -19,13 +19,17 @@ interface GisTokenResponse {
 }
 
 interface GisTokenClient {
-  requestAccessToken(overrideConfig?: { prompt?: string }): void;
+  requestAccessToken(overrideConfig?: {
+    prompt?: string;
+    hint?: string;
+  }): void;
 }
 
 interface GoogleAccountsOAuth2 {
   initTokenClient(config: {
     client_id: string;
     scope: string;
+    hint?: string;
     callback: (response: GisTokenResponse) => void;
     error_callback?: (error: { type: string; message?: string }) => void;
   }): GisTokenClient;
@@ -40,6 +44,15 @@ declare global {
       };
     };
   }
+}
+
+export interface ServerRefreshResult {
+  mode: "server" | "client";
+  authenticated: boolean;
+  accessToken: string | null;
+  email: string | null;
+  expired?: boolean;
+  networkError?: boolean;
 }
 
 export class DriveAuthError extends Error {
@@ -60,17 +73,20 @@ export function isDriveConfigured(): boolean {
 export function getCachedAccessToken(): string | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = window.sessionStorage.getItem(TOKEN_STORAGE_KEY);
+    const raw =
+      window.localStorage.getItem(TOKEN_STORAGE_KEY) ??
+      window.sessionStorage.getItem(TOKEN_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as StoredToken;
-    // Keep 60-second safety margin before actual expiry
+    // Keep 90-second safety margin before actual expiry
     if (
       typeof parsed.accessToken === "string" &&
       typeof parsed.expiresAt === "number" &&
-      parsed.expiresAt - 60_000 > Date.now()
+      parsed.expiresAt - 90_000 > Date.now()
     ) {
       return parsed.accessToken;
     }
+    window.localStorage.removeItem(TOKEN_STORAGE_KEY);
     window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
     return null;
   } catch {
@@ -84,20 +100,127 @@ export function saveAccessToken(accessToken: string, expiresInSec: number) {
     accessToken,
     expiresAt: Date.now() + expiresInSec * 1000,
   };
-  window.sessionStorage.setItem(TOKEN_STORAGE_KEY, JSON.stringify(payload));
+  try {
+    window.localStorage.setItem(TOKEN_STORAGE_KEY, JSON.stringify(payload));
+    window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {
+    window.sessionStorage.setItem(TOKEN_STORAGE_KEY, JSON.stringify(payload));
+  }
 }
 
-export function clearAccessToken() {
+export function clearAccessToken(revokeInBrowser = false) {
   if (typeof window === "undefined") return;
   const token = getCachedAccessToken();
-  window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
-  if (token && window.google?.accounts?.oauth2?.revoke) {
+  try {
+    window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+    window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {
+    // Ignore storage removal errors
+  }
+  if (revokeInBrowser && token && window.google?.accounts?.oauth2?.revoke) {
     try {
       window.google.accounts.oauth2.revoke(token);
     } catch {
       // Ignore revoke network errors
     }
   }
+}
+
+let inFlightRefresh: Promise<ServerRefreshResult> | null = null;
+let cachedOAuthMode: "server" | "client" | null = null;
+
+export function getDetectedOAuthMode(): "server" | "client" | null {
+  return cachedOAuthMode;
+}
+
+export async function refreshServerAccessToken(): Promise<ServerRefreshResult> {
+  if (typeof window === "undefined") {
+    return { mode: "client", authenticated: false, accessToken: null, email: null };
+  }
+  if (inFlightRefresh) return inFlightRefresh;
+
+  inFlightRefresh = (async (): Promise<ServerRefreshResult> => {
+    try {
+      const res = await fetch("/api/auth/google/refresh", {
+        method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+
+      if (!res.ok) {
+        return {
+          mode: cachedOAuthMode ?? "server",
+          authenticated: false,
+          accessToken: null,
+          email: null,
+          networkError: true,
+        };
+      }
+
+      const data = (await res.json()) as {
+        configured?: boolean;
+        mode?: "server" | "client";
+        authenticated?: boolean;
+        accessToken?: string;
+        expiresIn?: number;
+        email?: string | null;
+        expired?: boolean;
+      };
+
+      const mode: "server" | "client" =
+        data.mode === "server" || data.configured ? "server" : "client";
+      cachedOAuthMode = mode;
+
+      if (data.authenticated && data.accessToken) {
+        saveAccessToken(data.accessToken, data.expiresIn ?? 3500);
+        return {
+          mode,
+          authenticated: true,
+          accessToken: data.accessToken,
+          email: data.email ?? null,
+        };
+      }
+
+      return {
+        mode,
+        authenticated: false,
+        accessToken: null,
+        email: null,
+        expired: Boolean(data.expired),
+      };
+    } catch {
+      return {
+        mode: cachedOAuthMode ?? "client",
+        authenticated: false,
+        accessToken: null,
+        email: null,
+        networkError: true,
+      };
+    } finally {
+      inFlightRefresh = null;
+    }
+  })();
+
+  return inFlightRefresh;
+}
+
+export async function disconnectServerSession(): Promise<void> {
+  if (typeof window === "undefined") return;
+  try {
+    await fetch("/api/auth/google/disconnect", {
+      method: "POST",
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+  } catch {
+    // Best-effort disconnect when offline
+  }
+}
+
+export function startServerOAuthRedirect(hintEmail?: string | null) {
+  if (typeof window === "undefined") return;
+  const query = hintEmail ? `?hint=${encodeURIComponent(hintEmail)}` : "";
+  window.location.assign(`/api/auth/google/start${query}`);
 }
 
 let gisLoadPromise: Promise<void> | null = null;
@@ -140,7 +263,8 @@ export function loadGoogleIdentityScript(): Promise<void> {
 }
 
 export async function requestDriveAccessToken(
-  prompt: "" | "select_account" | "consent" = "select_account"
+  prompt: "" | "select_account" | "consent" = "select_account",
+  hintEmail?: string | null
 ): Promise<string> {
   const clientId = getGoogleClientId();
   if (!clientId) {
@@ -157,6 +281,7 @@ export async function requestDriveAccessToken(
     const client = oauth2.initTokenClient({
       client_id: clientId,
       scope: DRIVE_SCOPE,
+      ...(hintEmail ? { hint: hintEmail } : {}),
       callback: (resp) => {
         if (resp.error || !resp.access_token) {
           reject(
@@ -182,7 +307,10 @@ export async function requestDriveAccessToken(
       },
     });
 
-    client.requestAccessToken({ prompt });
+    client.requestAccessToken({
+      prompt,
+      ...(hintEmail ? { hint: hintEmail } : {}),
+    });
   });
 }
 
@@ -196,7 +324,7 @@ async function driveFetch(
 
   const res = await fetch(url, { ...init, headers });
   if (res.status === 401) {
-    clearAccessToken();
+    clearAccessToken(false);
     throw new DriveAuthError("Google 인증이 만료되었습니다. 다시 연결해 주세요.");
   }
   return res;

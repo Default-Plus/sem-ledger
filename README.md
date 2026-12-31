@@ -47,13 +47,18 @@ npm run build
 
 ## Google Drive 동기화 설정 (선택)
 
-환경변수 없이도 로컬 가계부로 완전히 동작합니다. 멀티 디바이스 동기화를 활성화하려면 `.env.local`(또는 Vercel Environment Variables)에 아래 키를 추가하세요.
+환경변수 없이도 로컬 가계부로 완전히 동작합니다. 멀티 디바이스 **자동 갱신(Refresh Token) 동기화**를 활성화하려면 `.env.local`(또는 Vercel Environment Variables)에 아래 키를 추가하세요.
 
 ```env
 NEXT_PUBLIC_GOOGLE_CLIENT_ID=your-google-oauth-web-client-id.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=your-google-oauth-web-client-secret
+# 선택: 쿠키 암호화 전용 키(미설정 시 GOOGLE_CLIENT_SECRET에서 SHA-256 파생)
+# DRIVE_COOKIE_SECRET=random-32-byte-secret
 ```
 
 Google Cloud Console 체크리스트:
 1. **Google Drive API** 사용 설정
-2. **OAuth 동의 화면** 범위(Scope)에 `https://www.googleapis.com/auth/drive.appdata` 포함 (테스트 모드일 경우 본인 Google 계정 테스트 사용자 등록)
-3. **OAuth 2.0 클라이언트 ID (웹 애플리케이션)**의 **승인된 자바스크립트 원본**에 `http://localhost:3000` 및 `https://sem-ledger.vercel.app` 추가
+2. **OAuth 동의 화면** 범위(Scope)에 `https://www.googleapis.com/auth/drive.appdata` 포함 (비민감 범위 — 프로덕션 게시 시 Refresh Token 7일 만료 제한 해제)
+3. **OAuth 2.0 클라이언트 ID (웹 애플리케이션)**에 아래 주소 등록:
+   - **승인된 자바스크립트 원본:** `http://localhost:3000`, `https://sem-ledger.vercel.app`
+   - **승인된 리디렉션 URI:** `http://localhost:3000/api/auth/google/callback`, `https://sem-ledger.vercel.app/api/auth/google/callback`

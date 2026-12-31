@@ -14,6 +14,12 @@ import {
   monthlyReportToCSV,
   monthlyReportToMarkdown,
 } from "../src/lib/report";
+import {
+  createOAuthState,
+  decryptTokenPayload,
+  encryptTokenPayload,
+  verifyOAuthState,
+} from "../src/lib/server/googleOAuth";
 import type { RecurringRule, SyncSnapshot, Transaction } from "../src/types/ledger";
 
 // ---------------------------------------------------------------------------
@@ -308,4 +314,39 @@ test("report: generates insights, Markdown, and CSV cleanly", () => {
   const csv = monthlyReportToCSV(report, DEFAULT_CATEGORIES);
   assert.ok(csv.startsWith("\uFEFF"));
   assert.ok(csv.includes("상세 거래 내역"));
+});
+
+// ---------------------------------------------------------------------------
+// 5. Server OAuth Cookie Encryption & CSRF State Tests
+// ---------------------------------------------------------------------------
+
+test("oauth crypto: AES-256-GCM round-trip, wrong key & tamper rejection", () => {
+  const secret = "test-google-client-secret-value";
+  const payload = {
+    refreshToken: "1//0gTEST_REFRESH_TOKEN_VALUE_123456",
+    email: "user@example.com",
+    issuedAt: 1700000000000,
+  };
+
+  const encrypted = encryptTokenPayload(payload, secret);
+  assert.equal(encrypted.includes(payload.refreshToken), false);
+
+  const decrypted = decryptTokenPayload(encrypted, secret);
+  assert.deepEqual(decrypted, payload);
+
+  // Wrong secret must fail authentication tag verification
+  assert.equal(decryptTokenPayload(encrypted, "wrong-secret"), null);
+
+  // Tampering with ciphertext byte must fail authentication tag verification
+  const tampered =
+    encrypted.slice(0, -2) + (encrypted.endsWith("AA") ? "BB" : "AA");
+  assert.equal(decryptTokenPayload(tampered, secret), null);
+});
+
+test("oauth state: constant-time verification succeeds only on exact match", () => {
+  const state = createOAuthState();
+  assert.ok(state.length >= 24);
+  assert.equal(verifyOAuthState(state, state), true);
+  assert.equal(verifyOAuthState(state, state + "x"), false);
+  assert.equal(verifyOAuthState(state, ""), false);
 });

@@ -17,6 +17,7 @@
     "src/lib/recurring.ts",
     "src/lib/report.ts",
     "src/lib/sync/merge.ts",
+    "src/lib/server/googleOAuth.ts",
     "tests/**/*.test.ts"
   ]
 }
