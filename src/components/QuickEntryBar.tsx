@@ -2,11 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowDownLeft,
-  ArrowUpRight,
   Calendar,
   ChevronDown,
   CornerDownLeft,
+  Minus,
   Plus,
   Settings2,
   Tag,
@@ -263,9 +262,9 @@ export function QuickEntryBar({
           title="클릭하여 수입/지출 전환"
         >
           {effectiveType === "income" ? (
-            <ArrowDownLeft className="h-3 w-3" />
+            <Plus className="h-3 w-3" />
           ) : (
-            <ArrowUpRight className="h-3 w-3" />
+            <Minus className="h-3 w-3" />
           )}
           {effectiveType === "income" ? "수입" : "지출"}
         </button>

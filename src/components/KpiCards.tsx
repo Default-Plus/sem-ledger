@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import {
-  ArrowDownRight,
+  Banknote,
   Check,
   Pencil,
   PiggyBank,
@@ -240,7 +240,7 @@ export function KpiCards({
                 {monthPrefix} 수입
               </span>
               <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--sem-inc-bg)] text-[var(--sem-inc)]">
-                <ArrowDownRight className="h-4 w-4" />
+                <Banknote className="h-4 w-4" />
               </span>
             </div>
             <p className="font-mono-num mt-2 text-lg font-bold tracking-tight text-[var(--sem-inc)]">
