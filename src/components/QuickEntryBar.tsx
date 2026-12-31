@@ -95,9 +95,11 @@ export function QuickEntryBar({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  // Compute top frequent real entries as 1-tap smart suggestions
+  // Compute top frequent real manual entries as 1-tap smart suggestions
   const smartSuggestions = useMemo(() => {
-    const realTxs = transactions.filter((tx) => !tx.id.startsWith("sample-"));
+    const realTxs = transactions.filter(
+      (tx) => !tx.id.startsWith("sample-") && !tx.id.startsWith("rec_")
+    );
     if (realTxs.length < 3) {
       return { isSmart: false, chips: [...DEFAULT_EXAMPLES] };
     }
@@ -209,7 +211,7 @@ export function QuickEntryBar({
   return (
     <section
       aria-label="3초 빠른 입력"
-      className="relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm shadow-slate-900/[0.03] transition-all dark:border-slate-800/90 dark:bg-[#111622] dark:shadow-none sm:p-5"
+      className="relative overflow-hidden rounded-2xl border border-slate-200/90 bg-gradient-to-b from-white to-slate-50/40 p-4 shadow-md shadow-slate-900/[0.04] transition-all dark:border-blue-500/20 dark:bg-gradient-to-b dark:from-[#151D2E] dark:to-[#111622] dark:shadow-lg dark:shadow-black/25 sm:p-5"
     >
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">

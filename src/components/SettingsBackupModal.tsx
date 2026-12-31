@@ -189,8 +189,14 @@ export function SettingsBackupModal({
       setConfirmDeleteCatId(null);
       setShowAddForm(false);
       setShowAddRuleForm(false);
+      const defaultExp =
+        getCategoriesByType(categories, "expense").find(
+          (c) => c.id === "subscription"
+        ) ?? getCategoriesByType(categories, "expense")[0];
+      setRuleType("expense");
+      setRuleCategory(defaultExp?.id ?? getDefaultCategory("expense"));
     }
-  }, [open, initialTab, settings.monthlyBudget]);
+  }, [open, initialTab, settings.monthlyBudget, categories]);
 
   const recurringTotals = useMemo(() => {
     let expense = 0;

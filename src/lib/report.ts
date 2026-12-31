@@ -6,7 +6,6 @@ import {
 } from "./analytics";
 import { DEFAULT_CATEGORIES, resolveCategory } from "./categories";
 import {
-  formatCompactKRW,
   formatKRW,
   formatMonthLabel,
   getDaysInMonth,
@@ -130,14 +129,22 @@ export function buildMonthlyReport(
     })
     .sort((a, b) => b.amount - a.amount);
 
-  // Rule-based analytical insights (0ms, zero external API)
+  // Rule-based analytical insights (0ms, zero external API — neutral & constructive, no budget-overspend nagging)
   const insights: string[] = [];
 
   if (summary.categoryBreakdown.length > 0) {
     const top = summary.categoryBreakdown[0];
-    insights.push(
-      `가장 지출 비중이 높은 항목은 ${top.label}(${top.percentage}%, ${formatKRW(top.amount)} · ${top.count}건)입니다.`
-    );
+    if (summary.categoryBreakdown.length >= 2) {
+      const second = summary.categoryBreakdown[1];
+      const topTwoPct = Math.round((top.percentage + second.percentage) * 10) / 10;
+      insights.push(
+        `지출 비중 1위는 ${top.label}(${top.percentage}%, ${formatKRW(top.amount)} · ${top.count}건)이며, 상위 2개 항목(${top.label}·${second.label})이 전체의 ${topTwoPct}%를 차지했습니다.`
+      );
+    } else {
+      insights.push(
+        `가장 지출 비중이 높은 항목은 ${top.label}(${top.percentage}%, ${formatKRW(top.amount)} · ${top.count}건)입니다.`
+      );
+    }
   }
 
   if (summary.expenseDeltaPct !== null) {
@@ -154,16 +161,48 @@ export function buildMonthlyReport(
     }
   }
 
-  if (monthlyBudget > 0) {
-    if (summary.remainingBudget >= 0) {
-      insights.push(
-        `월 예산(${formatKRW(monthlyBudget)})의 ${summary.budgetRatio}%를 사용했으며 ${formatKRW(summary.remainingBudget)}의 여유가 있습니다.`
-      );
-    } else {
-      insights.push(
-        `월 예산(${formatKRW(monthlyBudget)})을 ${formatKRW(Math.abs(summary.remainingBudget))} 초과했습니다 (${summary.budgetRatio}%).`
-      );
+  // Weekend vs Weekday average spending pattern
+  if (elapsedDays > 0 && summary.totalExpense > 0) {
+    let weekdaySpend = 0;
+    let weekdayCount = 0;
+    let weekendSpend = 0;
+    let weekendCount = 0;
+
+    for (const pt of summary.dailySeries) {
+      if (pt.day > elapsedDays) break;
+      const [y, m, d] = pt.date.split("-").map(Number);
+      const dow = new Date(y, m - 1, d).getDay();
+      if (dow === 0 || dow === 6) {
+        weekendSpend += pt.expense;
+        weekendCount++;
+      } else {
+        weekdaySpend += pt.expense;
+        weekdayCount++;
+      }
     }
+
+    const avgWeekday = weekdayCount > 0 ? Math.round(weekdaySpend / weekdayCount) : 0;
+    const avgWeekend = weekendCount > 0 ? Math.round(weekendSpend / weekendCount) : 0;
+
+    if (avgWeekday > 0 && avgWeekend > 0) {
+      if (avgWeekend >= avgWeekday * 1.25) {
+        const ratio = (avgWeekend / avgWeekday).toFixed(1);
+        insights.push(
+          `주말 일 평균 지출(${formatKRW(avgWeekend)})이 평일(${formatKRW(avgWeekday)})보다 ${ratio}배 높았습니다.`
+        );
+      } else if (avgWeekday >= avgWeekend * 1.25) {
+        const ratio = (avgWeekday / avgWeekend).toFixed(1);
+        insights.push(
+          `평일 일 평균 지출(${formatKRW(avgWeekday)})이 주말(${formatKRW(avgWeekend)})보다 ${ratio}배 높았습니다.`
+        );
+      }
+    }
+  }
+
+  if (savingsRate !== null && summary.netFlow > 0) {
+    insights.push(
+      `총 수입(${formatKRW(summary.totalIncome)}) 중 ${savingsRate}%(+${formatKRW(summary.netFlow)})를 순저축으로 남겼습니다.`
+    );
   }
 
   if (elapsedDays > 0) {
@@ -209,9 +248,6 @@ export function monthlyReportToMarkdown(
   lines.push(`| **총 지출** | ${formatKRW(summary.totalExpense)} |`);
   lines.push(`| **총 수입** | ${formatKRW(summary.totalIncome)} |`);
   lines.push(`| **순현금흐름** | ${formatKRW(summary.netFlow, true)} |`);
-  lines.push(
-    `| **월 예산 사용률** | ${summary.budgetRatio}% (목표 ${formatKRW(report.monthlyBudget)}) |`
-  );
   lines.push(`| **일 평균 지출** | ${formatKRW(summary.avgDailyExpense)} |`);
   lines.push(`| **무지출 데이** | ${report.noSpendDays}일 / ${report.elapsedDays}일 |`);
   if (report.savingsRate !== null) {
@@ -305,7 +341,6 @@ export function monthlyReportToCSV(
   rows.push(["총 지출", summary.totalExpense, summary.expenseDeltaPct !== null ? `전월 대비 ${summary.expenseDeltaPct}%` : ""].map(csvCell).join(","));
   rows.push(["총 수입", summary.totalIncome, report.savingsRate !== null ? `수지율 ${report.savingsRate}%` : ""].map(csvCell).join(","));
   rows.push(["순현금흐름", summary.netFlow, ""].map(csvCell).join(","));
-  rows.push(["월 예산", report.monthlyBudget, `사용률 ${summary.budgetRatio}%`].map(csvCell).join(","));
   rows.push(["일 평균 지출", summary.avgDailyExpense, `무지출 데이 ${report.noSpendDays}일`].map(csvCell).join(","));
   rows.push("");
 
@@ -498,19 +533,11 @@ export async function renderReportSummaryCardPng(
       subColor: "#94A3B8",
     },
     {
-      label: "월 예산 달성률",
-      value: `${summary.budgetRatio}%`,
-      valueColor:
-        summary.budgetRatio >= 100
-          ? "#FB7185"
-          : summary.budgetRatio >= 80
-            ? "#FBBF24"
-            : "#FFFFFF",
-      sub:
-        summary.remainingBudget >= 0
-          ? `잔여 ${formatCompactKRW(summary.remainingBudget)}원 (목표 ${formatCompactKRW(report.monthlyBudget)}원)`
-          : `예산 ${formatCompactKRW(Math.abs(summary.remainingBudget))}원 초과`,
-      subColor: "#94A3B8",
+      label: "일 평균 · 무지출",
+      value: formatKRW(summary.avgDailyExpense),
+      valueColor: "#FFFFFF",
+      sub: `무지출 ${report.noSpendDays}일 / 경과 ${report.elapsedDays}일`,
+      subColor: "#34D399",
     },
   ];
 

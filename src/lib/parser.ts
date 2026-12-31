@@ -270,8 +270,8 @@ function detectCategoryFromText(
     };
   }
 
-  // No forced sign: if income keyword matched and no stronger expense keyword matched
-  if (bestIncome && (!bestExpense || bestIncome.score >= bestExpense.score)) {
+  // No forced sign: expense wins on equal keyword length tie (e.g. "알바 점심 9500" -> expense)
+  if (bestIncome && (!bestExpense || bestIncome.score > bestExpense.score)) {
     return {
       category: bestIncome.id,
       matchedKeyword: bestIncome.keyword,

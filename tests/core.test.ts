@@ -77,6 +77,15 @@ test("parser: hashtag overrides category explicitly", () => {
   assert.equal(res.memo, "선물");
 });
 
+test("parser: expense wins on equal-length income/expense keyword tie", () => {
+  const ref = new Date(2026, 11, 30);
+  const res = parseQuickEntry("알바 점심 9500", DEFAULT_CATEGORIES, ref);
+  assert.equal(res.valid, true);
+  assert.equal(res.type, "expense");
+  assert.equal(res.category, "food");
+  assert.equal(res.amount, 9500);
+});
+
 // ---------------------------------------------------------------------------
 // 2. Sync LWW Merge & Tombstone Tests
 // ---------------------------------------------------------------------------
@@ -290,6 +299,11 @@ test("report: generates insights, Markdown, and CSV cleanly", () => {
   const md = monthlyReportToMarkdown(report, DEFAULT_CATEGORIES);
   assert.ok(md.includes("2026년 12월 월간 재무 리포트"));
   assert.ok(md.includes("120,000원"));
+  assert.equal(md.includes("초과"), false);
+  assert.equal(
+    report.insights.some((line) => line.includes("예산")),
+    false
+  );
 
   const csv = monthlyReportToCSV(report, DEFAULT_CATEGORIES);
   assert.ok(csv.startsWith("\uFEFF"));

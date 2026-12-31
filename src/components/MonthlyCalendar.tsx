@@ -237,17 +237,27 @@ export function MonthlyCalendar({
                   )}
                 </div>
 
-                {/* Toss-style stacked income & expense amounts */}
+                {/* Toss-style stacked income & expense amounts (compact on mobile to avoid truncation) */}
                 <div className="font-mono-num mt-1 w-full space-y-0.5 overflow-hidden text-right leading-tight">
                   {income > 0 && (
-                    <p className="truncate text-[10px] font-bold text-emerald-600 dark:text-emerald-400 sm:text-[11px]">
-                      {formatCellAmount(income, "+")}
-                    </p>
+                    <>
+                      <p className="truncate text-[10px] font-bold text-emerald-600 dark:text-emerald-400 sm:hidden">
+                        +{formatCompactKRW(income)}
+                      </p>
+                      <p className="hidden truncate text-[11px] font-bold text-emerald-600 dark:text-emerald-400 sm:block">
+                        {formatCellAmount(income, "+")}
+                      </p>
+                    </>
                   )}
                   {expense > 0 && (
-                    <p className="truncate text-[10px] font-semibold text-rose-500 dark:text-rose-400 sm:text-[11px]">
-                      {formatCellAmount(expense, "-")}
-                    </p>
+                    <>
+                      <p className="truncate text-[10px] font-semibold text-rose-500 dark:text-rose-400 sm:hidden">
+                        -{formatCompactKRW(expense)}
+                      </p>
+                      <p className="hidden truncate text-[11px] font-semibold text-rose-500 dark:text-rose-400 sm:block">
+                        {formatCellAmount(expense, "-")}
+                      </p>
+                    </>
                   )}
                 </div>
               </button>

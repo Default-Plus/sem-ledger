@@ -126,6 +126,7 @@ export function useLedger() {
           (a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt
         );
         activeRules = updatedRules;
+        bumpLocalMutation();
         showToast(
           `고정비·구독 ${newTransactions.length}건이 자동 반영되었습니다.`
         );
@@ -140,7 +141,7 @@ export function useLedger() {
     setCategories(loadedCategories);
     setRecurringRules(activeRules);
     setLoading(false);
-  }, [adapter, showToast]);
+  }, [adapter, bumpLocalMutation, showToast]);
 
   useEffect(() => {
     void reload();
@@ -496,9 +497,14 @@ export function useLedger() {
         )
       );
 
-      const nextRules = recurringRules.map((r) =>
-        r.id === id ? { ...r, lastAppliedMonth: monthKey, updatedAt: now } : r
-      );
+      const nextRules = recurringRules.map((r) => {
+        if (r.id !== id) return r;
+        const nextApplied =
+          !r.lastAppliedMonth || monthKey >= r.lastAppliedMonth
+            ? monthKey
+            : r.lastAppliedMonth;
+        return { ...r, lastAppliedMonth: nextApplied, updatedAt: now };
+      });
       await adapter.saveRecurringRules(nextRules);
       await adapter.setMeta("recurringUpdatedAt", now);
       setRecurringRules(nextRules);
