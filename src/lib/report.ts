@@ -59,7 +59,7 @@ export function buildMonthlyReport(
 
   const monthTransactions = allTransactions
     .filter((tx) => tx.date.startsWith(monthKey))
-    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
+    .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
 
   const daysInMonth = getDaysInMonth(monthKey);
   const currentMonthKey = toMonthKey(now);

@@ -301,6 +301,10 @@ test("report: generates insights, Markdown, and CSV cleanly", () => {
   assert.equal(report.summary.totalExpense, 120_000);
   assert.equal(report.summary.totalIncome, 500_000);
   assert.equal(report.savingsRate, 76);
+  assert.deepEqual(
+    report.monthTransactions.map((t) => t.date),
+    ["2026-12-05", "2026-12-10"]
+  );
   assert.ok(report.insights.length >= 2);
 
   const md = monthlyReportToMarkdown(report, DEFAULT_CATEGORIES);
