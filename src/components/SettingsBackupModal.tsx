@@ -9,6 +9,7 @@ import {
   Database,
   Download,
   FileSpreadsheet,
+  Palette,
   Pencil,
   Play,
   Plus,
@@ -22,6 +23,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { PALETTE_PRESETS, type PaletteId } from "@/hooks/useTheme";
 import type {
   BudgetSettings,
   CategoryId,
@@ -46,6 +48,8 @@ interface SettingsBackupModalProps {
   open: boolean;
   initialTab?: SettingsTab;
   onClose: () => void;
+  palette: PaletteId;
+  onChangePalette: (palette: PaletteId) => void;
   settings: BudgetSettings;
   categories: CategoryMeta[];
   recurringRules: RecurringRule[];
@@ -123,6 +127,8 @@ export function SettingsBackupModal({
   open,
   initialTab = "general",
   onClose,
+  palette,
+  onChangePalette,
   settings,
   categories,
   recurringRules,
@@ -418,6 +424,60 @@ export function SettingsBackupModal({
         <div className="flex-1 overflow-y-auto p-5">
           {activeTab === "general" ? (
             <div className="space-y-4">
+              {/* 0. Color Palette Preset Picker (4 Solid Matte Palettes) */}
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-[#0C1019]">
+                <div className="mb-2.5 flex items-center justify-between">
+                  <div className="flex items-center gap-1.5">
+                    <Palette className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
+                    <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                      색감 프리셋
+                    </span>
+                  </div>
+                  <span className="text-[11px] text-slate-400">
+                    즉시 반영 · 기기별 저장
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {PALETTE_PRESETS.map((preset) => {
+                    const active = palette === preset.id;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => onChangePalette(preset.id)}
+                        className={`flex items-start gap-2.5 rounded-xl border p-2.5 text-left transition-all ${
+                          active
+                            ? "border-blue-500 bg-blue-500/8 ring-1 ring-blue-500/30 dark:border-blue-400 dark:bg-blue-500/12"
+                            : "border-slate-200/80 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900/70 dark:hover:border-slate-700"
+                        }`}
+                      >
+                        <span className="mt-0.5 flex shrink-0 -space-x-1">
+                          <span
+                            className="h-4 w-4 rounded-full border border-black/15 dark:border-white/20"
+                            style={{ backgroundColor: preset.swatches[0] }}
+                          />
+                          <span
+                            className="h-4 w-4 rounded-full border border-black/15 dark:border-white/20"
+                            style={{ backgroundColor: preset.swatches[1] }}
+                          />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center justify-between gap-1 text-xs font-bold text-slate-900 dark:text-white">
+                            <span className="truncate">{preset.name}</span>
+                            {active && (
+                              <Check className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
+                            )}
+                          </span>
+                          <span className="mt-0.5 block truncate text-[10px] text-slate-500 dark:text-slate-400">
+                            {preset.description}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               {/* PWA Install Status Card */}
               <div className="flex items-center justify-between gap-3 rounded-xl border border-blue-500/25 bg-blue-500/8 p-3.5 dark:border-blue-500/30 dark:bg-blue-500/10">
                 <div className="flex items-center gap-2.5">

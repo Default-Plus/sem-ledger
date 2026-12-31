@@ -3,9 +3,9 @@ import "./globals.css";
 import { PwaRegistrar } from "@/components/PwaRegistrar";
 
 export const metadata: Metadata = {
-  title: "Sem — 3초 퀵 가계부",
+  title: "Sem — 개인 가계부",
   description:
-    "자연어 한 줄 입력과 Local-First IndexedDB 기반 모던 핀테크 개인 가계부 PWA",
+    "자연어 한 줄 입력과 소비 캘린더, Local-First IndexedDB · Google Drive 동기화 기반 개인 가계부 PWA",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
@@ -25,12 +25,13 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F5F7FA" },
-    { media: "(prefers-color-scheme: dark)", color: "#090C12" },
+    { media: "(prefers-color-scheme: light)", color: "#F7F7F5" },
+    { media: "(prefers-color-scheme: dark)", color: "#0B0B0D" },
   ],
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
+  viewportFit: "cover",
 };
 
 const themeInitScript = `
@@ -43,6 +44,12 @@ const themeInitScript = `
     } else {
       document.documentElement.classList.remove('dark');
     }
+    var pal = localStorage.getItem('sem-ledger-palette');
+    if (pal === 'ink' || pal === 'warm' || pal === 'ad3' || pal === 'mono') {
+      document.documentElement.dataset.palette = pal;
+    } else {
+      document.documentElement.dataset.palette = 'ink';
+    }
   } catch (e) {}
 })();
 `;
@@ -53,7 +60,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ko" suppressHydrationWarning>
+    <html lang="ko" data-palette="ink" suppressHydrationWarning>
       <head>
         <link
           rel="stylesheet"
@@ -63,7 +70,7 @@ export default function RootLayout({
         />
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className="min-h-screen antialiased selection:bg-blue-500/20 selection:text-blue-600 dark:selection:text-blue-300">
+      <body className="min-h-screen antialiased selection:bg-[var(--sem-accent-bg)] selection:text-[var(--sem-accent-text)]">
         <PwaRegistrar />
         {children}
       </body>

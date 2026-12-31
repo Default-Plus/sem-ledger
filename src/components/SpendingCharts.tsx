@@ -57,20 +57,15 @@ export function SpendingCharts({
       className="grid grid-cols-1 gap-4 lg:grid-cols-12"
     >
       {/* Left: Daily Spending Bar Chart */}
-      <div className="flex flex-col rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm shadow-slate-900/[0.02] dark:border-slate-800/90 dark:bg-[#111622] dark:shadow-none lg:col-span-7">
+      <div className="flex flex-col rounded-2xl border border-[var(--sem-border)] bg-[var(--sem-card)] p-5 lg:col-span-7">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--sem-accent-bg)] text-[var(--sem-accent-text)]">
               <BarChart3 className="h-4 w-4" />
             </span>
-            <div>
-              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                일별 지출 추이
-              </h2>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                막대를 클릭하면 해당 날짜 내역만 필터링됩니다
-              </p>
-            </div>
+            <h2 className="text-sm font-bold text-[var(--sem-text)]">
+              일별 지출 추이
+            </h2>
           </div>
 
           <div className="flex items-center gap-2">
@@ -180,20 +175,15 @@ export function SpendingCharts({
       </div>
 
       {/* Right: Category Breakdown Donut */}
-      <div className="flex flex-col rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm shadow-slate-900/[0.02] dark:border-slate-800/90 dark:bg-[#111622] dark:shadow-none lg:col-span-5">
+      <div className="flex flex-col rounded-2xl border border-[var(--sem-border)] bg-[var(--sem-card)] p-5 lg:col-span-5">
         <div className="mb-4 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-500/10 text-violet-600 dark:bg-violet-500/15 dark:text-violet-400">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--sem-sub)] text-[var(--sem-text)]">
               <PieChart className="h-4 w-4" />
             </span>
-            <div>
-              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                카테고리별 지출
-              </h2>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                항목 클릭 시 내역 필터링
-              </p>
-            </div>
+            <h2 className="text-sm font-bold text-[var(--sem-text)]">
+              카테고리별 지출
+            </h2>
           </div>
           {selectedCategory && (
             <button

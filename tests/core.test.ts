@@ -9,6 +9,7 @@ import {
   computeUpcomingFixedExpense,
   resolveScheduledDate,
 } from "../src/lib/recurring";
+import { formatCalendarAmount } from "../src/lib/format";
 import {
   buildMonthlyReport,
   monthlyReportToCSV,
@@ -349,4 +350,18 @@ test("oauth state: constant-time verification succeeds only on exact match", () 
   assert.equal(verifyOAuthState(state, state), true);
   assert.equal(verifyOAuthState(state, state + "x"), false);
   assert.equal(verifyOAuthState(state, ""), false);
+});
+
+// ---------------------------------------------------------------------------
+// 6. Zero-Truncation Calendar Formatter Tests
+// ---------------------------------------------------------------------------
+
+test("formatCalendarAmount: prevents mobile ellipsis across realistic KRW ranges", () => {
+  assert.equal(formatCalendarAmount(100_900, "expense"), "10만");
+  assert.equal(formatCalendarAmount(120_000, "expense"), "12만");
+  assert.equal(formatCalendarAmount(68_000, "expense"), "6.8만");
+  assert.equal(formatCalendarAmount(30_000, "expense"), "3만");
+  assert.equal(formatCalendarAmount(9_500, "expense"), "9.5천");
+  assert.equal(formatCalendarAmount(420_000, "income"), "+42만");
+  assert.equal(formatCalendarAmount(1_450_000, "income"), "+145만");
 });

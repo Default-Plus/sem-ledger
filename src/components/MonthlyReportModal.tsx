@@ -11,7 +11,6 @@ import {
   FileText,
   ImageDown,
   Printer,
-  Sparkles,
   X,
 } from "lucide-react";
 import type { CategoryMeta, Transaction } from "@/types/ledger";
@@ -338,11 +337,10 @@ export function MonthlyReportModal({
               </div>
             </div>
 
-            {/* Auto Insights */}
+            {/* Monthly Summary Insights */}
             {report.insights.length > 0 && (
-              <div className="rounded-xl border border-blue-500/20 bg-blue-500/6 p-4 dark:border-blue-500/25 dark:bg-blue-500/10">
-                <div className="mb-2 flex items-center gap-1.5 text-xs font-bold text-blue-700 dark:text-blue-300">
-                  <Sparkles className="h-3.5 w-3.5" />
+              <div className="rounded-xl border border-blue-500/20 border-l-3 border-l-blue-600 bg-blue-500/5 p-4 dark:border-blue-500/25 dark:border-l-blue-500 dark:bg-blue-500/8">
+                <div className="mb-2 text-xs font-bold text-blue-700 dark:text-blue-300">
                   월간 결산 인사이트
                 </div>
                 <ul className="space-y-1.5 text-xs leading-relaxed text-slate-700 dark:text-slate-200">

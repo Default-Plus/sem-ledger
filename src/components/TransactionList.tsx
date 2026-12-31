@@ -82,15 +82,15 @@ export function TransactionList({
   return (
     <section
       aria-label="거래 내역"
-      className="rounded-2xl border border-slate-200/90 bg-white shadow-sm shadow-slate-900/[0.02] dark:border-slate-800/90 dark:bg-[#111622] dark:shadow-none"
+      className="rounded-2xl border border-[var(--sem-border)] bg-[var(--sem-card)]"
     >
       {/* Toolbar */}
-      <div className="flex flex-col gap-3 border-b border-slate-200/80 p-4 dark:border-slate-800/80 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+      <div className="flex flex-col gap-3 border-b border-[var(--sem-border)] p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
         <div className="flex items-center gap-2.5">
-          <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+          <h2 className="text-sm font-bold text-[var(--sem-text)]">
             거래 내역
           </h2>
-          <span className="font-mono-num rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+          <span className="font-mono-num rounded-md bg-[var(--sem-sub)] px-2 py-0.5 text-xs font-semibold text-[var(--sem-muted)]">
             {filtered.length}건
           </span>
 
@@ -126,7 +126,7 @@ export function TransactionList({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="메모, 카테고리 검색"
-              className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-7 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700/80 dark:bg-[#0B0F18] dark:text-slate-100 dark:placeholder:text-slate-500"
+              className="h-8 w-full rounded-lg border border-[var(--sem-border)] bg-[var(--sem-bg)] pl-8 pr-7 text-xs text-[var(--sem-text)] placeholder:text-[var(--sem-muted)] focus:border-[var(--sem-accent)] focus:outline-none"
             />
             {search && (
               <button
@@ -141,7 +141,7 @@ export function TransactionList({
           </div>
 
           {/* Type Segmented Filter */}
-          <div className="flex rounded-lg border border-slate-200/80 bg-slate-100/70 p-0.5 text-xs dark:border-slate-800 dark:bg-slate-900/70">
+          <div className="flex rounded-lg border border-[var(--sem-border)] bg-[var(--sem-sub)] p-0.5 text-xs">
             {(
               [
                 { id: "all", label: "전체" },
@@ -153,11 +153,15 @@ export function TransactionList({
                 key={tab.id}
                 type="button"
                 onClick={() => setTypeFilter(tab.id)}
-                className={`rounded-md px-2.5 py-1 font-semibold transition-all ${
+                className="rounded-md px-2.5 py-1 font-semibold transition-all"
+                style={
                   typeFilter === tab.id
-                    ? "bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white"
-                    : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
-                }`}
+                    ? {
+                        backgroundColor: "var(--sem-card)",
+                        color: "var(--sem-text)",
+                      }
+                    : { color: "var(--sem-muted)" }
+                }
               >
                 {tab.label}
               </button>
@@ -188,7 +192,7 @@ export function TransactionList({
           </button>
         </div>
       ) : (
-        <div className="divide-y divide-slate-100 dark:divide-slate-800/70">
+        <div className="divide-y divide-[var(--sem-border)]">
           {grouped.map(([date, items]) => {
             const dayExpense = items
               .filter((t) => t.type === "expense")
@@ -225,7 +229,7 @@ export function TransactionList({
                     return (
                       <li
                         key={tx.id}
-                        className="group flex items-center justify-between gap-3 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/45"
+                        className="group flex items-center justify-between gap-3 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-[var(--sem-sub)]"
                       >
                         <div className="flex min-w-0 items-center gap-3">
                           <div
@@ -235,10 +239,10 @@ export function TransactionList({
                             {cat.shortLabel.slice(0, 2)}
                           </div>
                           <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                            <p className="truncate text-sm font-semibold text-[var(--sem-text)]">
                               {tx.memo}
                             </p>
-                            <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                            <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[var(--sem-muted)]">
                               <span
                                 className="h-1.5 w-1.5 rounded-full"
                                 style={{ backgroundColor: cat.color }}
@@ -250,11 +254,13 @@ export function TransactionList({
 
                         <div className="flex shrink-0 items-center gap-2">
                           <span
-                            className={`font-mono-num text-sm font-bold ${
-                              tx.type === "income"
-                                ? "text-emerald-600 dark:text-emerald-400"
-                                : "text-slate-900 dark:text-white"
-                            }`}
+                            className="font-mono-num text-sm font-bold"
+                            style={{
+                              color:
+                                tx.type === "income"
+                                  ? "var(--sem-inc)"
+                                  : "var(--sem-text)",
+                            }}
                           >
                             {tx.type === "income" ? "+" : "-"}
                             {formatKRW(tx.amount)}
